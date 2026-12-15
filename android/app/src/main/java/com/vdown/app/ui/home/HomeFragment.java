@@ -3,12 +3,18 @@ package com.vdown.app.ui.home;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
+import android.widget.EditText;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -22,7 +28,6 @@ import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
-import com.google.android.material.textfield.TextInputEditText;
 import com.vdown.app.R;
 import com.vdown.app.data.DownloadItem;
 import com.vdown.app.data.MediaFormat;
@@ -31,13 +36,17 @@ import com.vdown.app.engine.ExtractionEngine;
 import com.vdown.app.service.DownloadManager;
 import com.vdown.app.ui.MainActivity;
 import com.vdown.app.utils.FormatUtils;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class HomeFragment extends Fragment {
 
-    private TextInputEditText etUrl;
-    private MaterialButton btnPasteUrl, btnClearUrl, btnInspect, btnDownloadMedia, btnClipboardUse;
+    private static final String PREFS_NAME = "vdown_prefs";
+
+    private EditText etUrl;
+    private ImageButton btnPasteUrl, btnClearUrl, btnInspect;
+    private MaterialButton btnDownloadMedia, btnClipboardUse;
     private MaterialCardView cardClipboardBanner, cardMediaInfo;
     private TextView tvClipboardText, tvMediaTitle, tvMediaAuthor, tvDuration, tvPlatformBadge;
     private ImageView ivThumbnail;
@@ -88,6 +97,7 @@ public class HomeFragment extends Fragment {
         chipGroupVideo = view.findViewById(R.id.chip_group_video);
         chipGroupAudio = view.findViewById(R.id.chip_group_audio);
 
+        applyDefaultPresetChips();
         setupListeners(view);
         if (pendingUrl != null) {
             String urlToInspect = pendingUrl;
@@ -99,6 +109,22 @@ public class HomeFragment extends Fragment {
         }
     }
 
+    private void applyDefaultPresetChips() {
+        try {
+            SharedPreferences prefs = requireContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            int qIndex = prefs.getInt("default_video_quality_idx", 0);
+            int[] vIds = {R.id.chip_v_best, R.id.chip_v_1080, R.id.chip_v_720, R.id.chip_v_480};
+            if (qIndex >= 0 && qIndex < vIds.length) {
+                chipGroupVideo.check(vIds[qIndex]);
+            }
+            int aIndex = prefs.getInt("default_audio_format_idx", 0);
+            int[] aIds = {R.id.chip_a_mp3_320, R.id.chip_a_mp3_256, R.id.chip_a_mp3_192, R.id.chip_a_flac, R.id.chip_a_m4a};
+            if (aIndex >= 0 && aIndex < aIds.length) {
+                chipGroupAudio.check(aIds[aIndex]);
+            }
+        } catch (Exception ignored) {}
+    }
+
     private void setupListeners(View root) {
         btnPasteUrl.setOnClickListener(v -> pasteFromClipboard());
 
@@ -108,14 +134,29 @@ public class HomeFragment extends Fragment {
             currentMediaInfo = null;
         });
 
-        btnInspect.setOnClickListener(v -> {
-            String url = etUrl.getText() != null ? etUrl.getText().toString().trim() : "";
-            if (url.isEmpty()) {
-                Toast.makeText(requireContext(), R.string.error_empty_url, Toast.LENGTH_SHORT).show();
-                return;
+        etUrl.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                boolean hasText = s != null && s.length() > 0;
+                btnClearUrl.setVisibility(hasText ? View.VISIBLE : View.GONE);
             }
-            inspectUrl(url);
+
+            @Override
+            public void afterTextChanged(Editable s) {}
         });
+
+        etUrl.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) {
+                triggerInspectFromInput();
+                return true;
+            }
+            return false;
+        });
+
+        btnInspect.setOnClickListener(v -> triggerInspectFromInput());
 
         btnClipboardUse.setOnClickListener(v -> {
             if (detectedClipboardUrl != null) {
@@ -139,8 +180,8 @@ public class HomeFragment extends Fragment {
         btnDownloadMedia.setOnClickListener(v -> startDownload());
 
         View.OnClickListener platformClickListener = v -> {
-            if (v instanceof com.google.android.material.chip.Chip) {
-                String platform = ((com.google.android.material.chip.Chip) v).getText().toString();
+            if (v instanceof Chip) {
+                String platform = ((Chip) v).getText().toString();
                 Toast.makeText(requireContext(), "Paste your " + platform + " link above", Toast.LENGTH_SHORT).show();
                 etUrl.requestFocus();
             }
@@ -158,6 +199,15 @@ public class HomeFragment extends Fragment {
         if (pf != null) pf.setOnClickListener(platformClickListener);
         if (px != null) px.setOnClickListener(platformClickListener);
         if (pd != null) pd.setOnClickListener(platformClickListener);
+    }
+
+    private void triggerInspectFromInput() {
+        String url = etUrl.getText() != null ? etUrl.getText().toString().trim() : "";
+        if (url.isEmpty()) {
+            Toast.makeText(requireContext(), R.string.error_empty_url, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        inspectUrl(url);
     }
 
     public void setUrlAndInspect(String url) {
@@ -254,6 +304,46 @@ public class HomeFragment extends Fragment {
         Toast.makeText(requireContext(), "Extraction error: " + (error != null ? error : "Unknown"), Toast.LENGTH_LONG).show();
     }
 
+    private int getSelectedTargetHeight() {
+        int checkedId = chipGroupVideo.getCheckedChipId();
+        if (checkedId == R.id.chip_v_1080) return 1080;
+        if (checkedId == R.id.chip_v_720) return 720;
+        if (checkedId == R.id.chip_v_480) return 480;
+        return 2160;
+    }
+
+    private String getSelectedVideoQualityLabel() {
+        int checkedId = chipGroupVideo.getCheckedChipId();
+        if (checkedId == R.id.chip_v_1080) return "1080p HD";
+        if (checkedId == R.id.chip_v_720) return "720p HD";
+        if (checkedId == R.id.chip_v_480) return "480p SD";
+        return "Best Available";
+    }
+
+    private String[] getSelectedAudioSpec() {
+        int checkedId = chipGroupAudio.getCheckedChipId();
+        if (checkedId == R.id.chip_a_mp3_256) return new String[]{"mp3", "MP3 256k"};
+        if (checkedId == R.id.chip_a_mp3_192) return new String[]{"mp3", "MP3 192k"};
+        if (checkedId == R.id.chip_a_flac) return new String[]{"flac", "FLAC Lossless"};
+        if (checkedId == R.id.chip_a_m4a) return new String[]{"m4a", "M4A / AAC"};
+        return new String[]{"mp3", "MP3 320k"};
+    }
+
+    private MediaFormat pickBestVideoFormat(List<MediaFormat> formats, int targetHeight) {
+        if (formats == null || formats.isEmpty()) return null;
+        if (targetHeight >= 2160) return formats.get(0);
+        MediaFormat bestMatch = null;
+        int bestHeight = -1;
+        for (MediaFormat f : formats) {
+            int h = f.getQualityHeight();
+            if (h > 0 && h <= targetHeight && h > bestHeight) {
+                bestHeight = h;
+                bestMatch = f;
+            }
+        }
+        return bestMatch != null ? bestMatch : formats.get(0);
+    }
+
     private void startDownload() {
         if (currentMediaInfo == null) {
             Toast.makeText(requireContext(), "No media selected", Toast.LENGTH_SHORT).show();
@@ -263,25 +353,32 @@ public class HomeFragment extends Fragment {
         boolean isAudio = toggleType.getCheckedButtonId() == R.id.btn_toggle_audio;
         String downloadUrl = null;
         String extension = isAudio ? "mp3" : "mp4";
-        String qualityLabel = isAudio ? "MP3 320k" : "1080p HD";
+        String qualityLabel = isAudio ? "MP3 320k" : getSelectedVideoQualityLabel();
 
         if (isAudio) {
+            String[] spec = getSelectedAudioSpec();
+            extension = spec[0];
+            qualityLabel = spec[1];
             if (!currentMediaInfo.getAudioFormats().isEmpty()) {
                 MediaFormat f = currentMediaInfo.getAudioFormats().get(0);
                 downloadUrl = f.getDownloadUrl();
-                extension = f.getExtension();
-                qualityLabel = f.getLabel();
+                if (f.getExtension() != null && !f.getExtension().isEmpty() && extension.equals("m4a")) {
+                    extension = f.getExtension();
+                }
             } else if (!currentMediaInfo.getVideoFormats().isEmpty()) {
                 MediaFormat f = currentMediaInfo.getVideoFormats().get(0);
                 downloadUrl = f.getDownloadUrl();
-                extension = "mp3";
             }
         } else {
-            if (!currentMediaInfo.getVideoFormats().isEmpty()) {
-                MediaFormat f = currentMediaInfo.getVideoFormats().get(0);
+            MediaFormat f = pickBestVideoFormat(currentMediaInfo.getVideoFormats(), getSelectedTargetHeight());
+            if (f != null) {
                 downloadUrl = f.getDownloadUrl();
-                extension = f.getExtension();
-                qualityLabel = f.getLabel();
+                if (f.getExtension() != null && !f.getExtension().isEmpty()) {
+                    extension = f.getExtension();
+                }
+                if (f.getLabel() != null && !f.getLabel().isEmpty()) {
+                    qualityLabel = f.getLabel();
+                }
             }
         }
 

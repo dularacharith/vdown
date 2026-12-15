@@ -221,7 +221,7 @@ def _build_base_ydl_opts(
         opts["cookiesfrombrowser"] = (target_browser,)
     if cookie_file:
         opts["cookiefile"] = cookie_file
-    if proxy:
+    if proxy is not None:
         opts["proxy"] = proxy
 
     if user_agent or referer:
@@ -233,6 +233,15 @@ def _build_base_ydl_opts(
         opts["http_headers"] = headers
 
     return opts
+
+
+def _is_dead_local_proxy_error(err_str: str) -> bool:
+    """Return True when the error indicates a stopped/unreachable local loopback proxy."""
+    low = err_str.lower()
+    is_proxy = ("unable to connect to proxy" in low) or ("proxyerror" in low)
+    is_refused = "connection refused" in low
+    is_local = any(h in low for h in ("127.0.0.1", "localhost", "::1"))
+    return is_proxy and is_refused and is_local
 
 
 class DownloadEngine:
@@ -300,8 +309,14 @@ class DownloadEngine:
             referer=referer,
         )
         if is_youtube_url(url):
-            ydl_opts.setdefault("extractor_args", {})["youtube"] = {
-                "player_client": ["android_vr", "web"],
+            has_cookies = bool(ydl_opts.get("cookiesfrombrowser") or ydl_opts.get("cookiefile"))
+            ext_args = ydl_opts.setdefault("extractor_args", {})
+            if not has_cookies:
+                ext_args["youtube"] = {
+                    "player_client": ["android_vr", "web"],
+                }
+            ext_args["youtubetab"] = {
+                "skip": ["authcheck"],
             }
         ydl_opts.update({
             "quiet": True,
@@ -338,6 +353,20 @@ class DownloadEngine:
                     return info
         except Exception as e:
             err_str = str(e).lower()
+            if proxy is None and _is_dead_local_proxy_error(err_str):
+                self.console.print("\n[yellow]⚠ Local system proxy is unreachable (connection refused). Retrying with direct connection...[/yellow]")
+                direct_info = self.get_media_info(
+                    url=url,
+                    browser=browser,
+                    cookie_file=cookie_file,
+                    proxy="",
+                    user_agent=user_agent,
+                    referer=referer,
+                )
+                if isinstance(direct_info, dict):
+                    direct_info["_proxy_bypassed"] = True
+                return direct_info
+
             if any(k in err_str for k in ["login required", "bot", "confirm you're not a bot", "private video", "sign in", "401", "403", "forbidden"]):
                 # Try auto-detecting browser cookies if not already specified
                 if not browser or browser == "auto":
@@ -533,7 +562,7 @@ class DownloadEngine:
                             break
 
             if not output_path and info.get("title") and info.get("title") not in ("direct_stream", "embedded_media"):
-                safe_title = sanitize_filename(info.get("title"))
+                safe_title = sanitize_filename(info.get("title"))[:120].strip(" ._-")
                 if safe_title:
                     output_path = f"{safe_title}.mp4"
 
@@ -624,25 +653,33 @@ class DownloadEngine:
         else:
             out_template = str(dest_dir / "%(title).200B [%(id)s].%(ext)s")
 
+        effective_proxy = "" if (proxy is None and info and info.get("_proxy_bypassed")) else proxy
         ydl_opts = _build_base_ydl_opts(
             browser=browser,
             cookie_file=cookie_file,
-            proxy=proxy,
+            proxy=effective_proxy,
             user_agent=user_agent,
             referer=referer,
         )
         if is_youtube_url(url) or (info and is_youtube_url(info.get("webpage_url", ""))):
-            # For YouTube audio downloads: use android client to select reliable unthrottled
-            # progressive audio streams (format 18/22) and avoid 403 Forbidden from GVS PO-gated DASH formats.
-            # For YouTube video downloads: use android_vr to access high-resolution video streams.
-            if audio_only:
-                ydl_opts.setdefault("extractor_args", {})["youtube"] = {
-                    "player_client": ["android", "web"],
-                }
-            else:
-                ydl_opts.setdefault("extractor_args", {})["youtube"] = {
-                    "player_client": ["android_vr", "web"],
-                }
+            # android / android_vr clients do not support cookies in yt-dlp; when cookies are
+            # active, forcing them causes yt-dlp to skip them and fall back to "web"-only 360p.
+            # Let yt-dlp use its cookie-capable default clients (web_creator, tv, web) when
+            # authenticated, and keep android/android_vr for unauthenticated requests.
+            has_cookies = bool(ydl_opts.get("cookiesfrombrowser") or ydl_opts.get("cookiefile"))
+            ext_args = ydl_opts.setdefault("extractor_args", {})
+            if not has_cookies:
+                if audio_only:
+                    ext_args["youtube"] = {
+                        "player_client": ["android", "web"],
+                    }
+                else:
+                    ext_args["youtube"] = {
+                        "player_client": ["android_vr", "web"],
+                    }
+            ext_args["youtubetab"] = {
+                "skip": ["authcheck"],
+            }
         ydl_opts.update({
             "outtmpl": out_template,
             "quiet": True,
@@ -862,6 +899,35 @@ class DownloadEngine:
 
         except Exception as e:
             err_str = str(e).lower()
+            if proxy is None and _is_dead_local_proxy_error(err_str):
+                self.console.print("\n[yellow]⚠ Local system proxy is unreachable (connection refused). Retrying download with direct connection...[/yellow]")
+                return self.download(
+                    url=url,
+                    output_path=output_path,
+                    output_dir=output_dir,
+                    quality=quality,
+                    format_id=format_id,
+                    audio_only=audio_only,
+                    audio_format=audio_format,
+                    audio_quality=audio_quality,
+                    video_format=video_format,
+                    rate_limit=rate_limit,
+                    subtitles=subtitles,
+                    sub_lang=sub_lang,
+                    embed_subs=embed_subs,
+                    embed_thumbnail=embed_thumbnail,
+                    embed_metadata=embed_metadata,
+                    playlist=playlist,
+                    playlist_items=playlist_items,
+                    browser=browser,
+                    cookie_file=cookie_file,
+                    proxy="",
+                    user_agent=user_agent,
+                    referer=referer,
+                    show_progress=show_progress,
+                    progress_callback=progress_callback,
+                )
+
             is_yt = is_youtube_url(url) or (info and is_youtube_url(info.get("webpage_url", "")))
             is_forbidden = any(k in err_str for k in ["403", "forbidden"])
 

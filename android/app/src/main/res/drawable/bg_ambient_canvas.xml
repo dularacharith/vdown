@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Deep obsidian studio base -->
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#090B10" />
+        </shape>
+    </item>
+    <!-- Upper-left cobalt ambient glow -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerX="0.22"
+                android:centerY="0.14"
+                android:endColor="#002563EB"
+                android:gradientRadius="420dp"
+                android:startColor="#302563EB"
+                android:type="radial" />
+        </shape>
+    </item>
+    <!-- Lower-right cyan ambient glow -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerX="0.82"
+                android:centerY="0.78"
+                android:endColor="#000EA5E9"
+                android:gradientRadius="380dp"
+                android:startColor="#240EA5E9"
+                android:type="radial" />
+        </shape>
+    </item>
+</layer-list>

@@ -280,6 +280,281 @@ class TestYouTubeShorts(unittest.TestCase):
             # The download should have succeeded via the 403 fallback retry
             self.assertEqual(call_count, 2)
 
+    @patch("yt_dlp.YoutubeDL")
+    def test_youtube_playlist_get_info_sets_flat_and_skip_authcheck(self, mock_ydl_cls):
+        captured_opts = {}
+        mock_instance = MagicMock()
+        mock_instance.extract_info.return_value = {
+            "_type": "playlist",
+            "id": "PLbVyQJxIHqbY7m6m0XQXmfcjm477TLGhe",
+            "title": "Vox - Atlas (Best of)",
+            "entries": [{"id": "1ZKBaRsP1gY", "title": "Video 1"}, {"id": "abc12345678", "title": "Video 2"}],
+        }
+        mock_instance.__enter__.return_value = mock_instance
+
+        def mock_init(opts):
+            nonlocal captured_opts
+            captured_opts = opts
+            return mock_instance
+
+        mock_ydl_cls.side_effect = mock_init
+
+        yt = YouTubeDownloader()
+        info = yt.get_info(
+            "https://www.youtube.com/watch?v=1ZKBaRsP1gY&list=PLbVyQJxIHqbY7m6m0XQXmfcjm477TLGhe"
+        )
+
+        self.assertIsNotNone(info)
+        self.assertTrue(info.get("is_playlist"))
+        self.assertEqual(info.get("playlist_count"), 2)
+        self.assertEqual(captured_opts.get("extract_flat"), "in_playlist")
+        self.assertEqual(
+            captured_opts.get("extractor_args", {}).get("youtubetab"),
+            {"skip": ["authcheck"]},
+        )
+
+    @patch("yt_dlp.YoutubeDL")
+    def test_engine_youtube_playlist_download_skips_authcheck(self, mock_ydl_cls):
+        captured_opts = {}
+        mock_instance = MagicMock()
+        mock_instance.download.return_value = 0
+        mock_instance.__enter__.return_value = mock_instance
+
+        def mock_init(opts):
+            nonlocal captured_opts
+            captured_opts = opts
+            return mock_instance
+
+        mock_ydl_cls.side_effect = mock_init
+
+        engine = DownloadEngine()
+        with patch.object(
+            engine,
+            "get_media_info",
+            return_value={
+                "is_playlist": True,
+                "title": "Vox - Atlas (Best of)",
+                "playlist_count": 35,
+                "entries": [],
+            },
+        ):
+            engine.download(
+                "https://www.youtube.com/watch?v=1ZKBaRsP1gY&list=PLbVyQJxIHqbY7m6m0XQXmfcjm477TLGhe",
+                playlist=True,
+                playlist_items="1",
+                show_progress=False,
+            )
+
+        self.assertFalse(captured_opts.get("noplaylist"))
+        self.assertEqual(captured_opts.get("playlist_items"), "1")
+        self.assertEqual(
+            captured_opts.get("extractor_args", {}).get("youtubetab"),
+            {"skip": ["authcheck"]},
+        )
+
+    def test_indices_to_range_str(self):
+        from simple_downloader.gui.main_window import _indices_to_range_str, _parse_range_str
+
+        self.assertEqual(_indices_to_range_str([1, 2, 3, 5, 7, 8]), "1-3,5,7-8")
+        self.assertEqual(_indices_to_range_str([]), "")
+        self.assertEqual(_indices_to_range_str([4]), "4")
+        self.assertEqual(_indices_to_range_str([3, 1, 2, 2]), "1-3")
+
+        self.assertEqual(_parse_range_str("1, 3-5, 8", 10), [1, 3, 4, 5, 8])
+        self.assertEqual(_parse_range_str("4-end", 6), [4, 5, 6])
+        self.assertEqual(_parse_range_str("5-2", 10), [2, 3, 4, 5])
+        self.assertEqual(_parse_range_str("", 10), [])
+
+    def test_gui_playlist_inspect_and_selection(self):
+        import os
+        os.environ["QT_QPA_PLATFORM"] = "offscreen"
+        from PyQt6.QtCore import Qt
+        from PyQt6.QtWidgets import QApplication
+        from simple_downloader.gui.main_window import MainWindow
+
+        app = QApplication.instance() or QApplication([])
+        win = MainWindow()
+        win._on_inspect_success(
+            {
+                "is_playlist": True,
+                "title": "Sample Study Playlist",
+                "uploader": "Channel Name",
+                "playlist_count": 4,
+                "entries": [
+                    {"id": "v1", "title": "Intro Video"},
+                    {"id": "v2", "title": "Deep Dive"},
+                    {"id": "v3", "title": "Case Study"},
+                    {"id": "v4", "title": "Wrap Up"},
+                ],
+            }
+        )
+
+        self.assertFalse(win.info_card.isHidden())
+        self.assertFalse(win.playlist_drawer.isHidden())
+        self.assertEqual(win.list_playlist_entries.count(), 4)
+        self.assertFalse(win.lbl_thumbnail.pixmap().isNull())
+
+        # Uncheck item 2 -> range becomes "1,3-4"
+        win.list_playlist_entries.item(1).setCheckState(Qt.CheckState.Unchecked)
+        self.assertEqual(win.txt_playlist_items.text(), "1,3-4")
+        self.assertEqual(win.combo_playlist_mode.currentData(), "range")
+
+        # Type "2, 4" in text box -> items 2 and 4 checked, 1 and 3 unchecked
+        win.txt_playlist_items.setText("2, 4")
+        self.assertEqual(win.list_playlist_entries.item(0).checkState(), Qt.CheckState.Unchecked)
+        self.assertEqual(win.list_playlist_entries.item(1).checkState(), Qt.CheckState.Checked)
+        self.assertEqual(win.list_playlist_entries.item(2).checkState(), Qt.CheckState.Unchecked)
+        self.assertEqual(win.list_playlist_entries.item(3).checkState(), Qt.CheckState.Checked)
+        self.assertEqual(win.lbl_playlist_selected.text(), "2 / 4")
+
+        # Quick select none -> empty
+        win._playlist_select_none()
+        self.assertEqual(win.txt_playlist_items.text(), "")
+
+        # Single video mode: deselects all, allows picking exclusively 1 video
+        win._set_playlist_mode("single")
+        self.assertEqual(win.lbl_playlist_selected.text(), "Pick 1")
+        for r in range(win.list_playlist_entries.count()):
+            self.assertEqual(win.list_playlist_entries.item(r).checkState(), Qt.CheckState.Unchecked)
+        win.list_playlist_entries.item(2).setCheckState(Qt.CheckState.Checked)
+        self.assertEqual(win.txt_playlist_items.text(), "3")
+        self.assertEqual(win.lbl_playlist_selected.text(), "Video #3")
+        # Picking another item deselects the previous one
+        win.list_playlist_entries.item(0).setCheckState(Qt.CheckState.Checked)
+        self.assertEqual(win.list_playlist_entries.item(2).checkState(), Qt.CheckState.Unchecked)
+        self.assertEqual(win.txt_playlist_items.text(), "1")
+        self.assertEqual(win.lbl_playlist_selected.text(), "Video #1")
+
+    def test_gui_library_delete_file_and_inspecting_state(self):
+        import os
+        import tempfile
+        from pathlib import Path
+        os.environ["QT_QPA_PLATFORM"] = "offscreen"
+        from PyQt6.QtWidgets import QApplication, QMessageBox
+        import simple_downloader.gui.main_window as mw
+
+        app = QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as tmpdir:
+            dummy_file = Path(tmpdir) / "clip.mp4"
+            dummy_file.write_bytes(b"video-data")
+            tmp_hist = Path(tmpdir) / "history.json"
+            tmp_settings = Path(tmpdir) / "settings.json"
+            with patch.object(mw, "HISTORY_FILE", tmp_hist), patch.object(mw, "SETTINGS_FILE", tmp_settings):
+                win = mw.MainWindow()
+                entry = {
+                    "title": "clip",
+                    "filename": "clip.mp4",
+                    "path": str(dummy_file),
+                    "size": "10 B",
+                    "type": "MP4",
+                    "date": "2026-12-07 14:30",
+                }
+                win.download_history = [entry]
+                win._refresh_history_table()
+                self.assertEqual(win.table_history.rowCount(), 1)
+
+                with patch.object(mw.GlassModalDialog, "confirm", return_value=True):
+                    win._delete_history_item(entry)
+                self.assertFalse(dummy_file.exists())
+                self.assertEqual(len(win.download_history), 0)
+                self.assertEqual(win.table_history.rowCount(), 0)
+
+                # Inspecting state removes arrow icon and shows inspecting card
+                win.url_input.setText("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+                with patch.object(mw.InspectWorker, "start"):
+                    win._start_inspect()
+                self.assertTrue(win.btn_inspect.icon().isNull())
+                self.assertEqual(win.btn_inspect.text(), "Inspecting")
+                self.assertFalse(win.inspecting_card.isHidden())
+                win.inspecting_card.stop()
+
+    def test_gui_theme_toggle_and_settings_persistence(self):
+        import os
+        import tempfile
+        from pathlib import Path
+        os.environ["QT_QPA_PLATFORM"] = "offscreen"
+        from PyQt6.QtWidgets import QApplication, QMessageBox
+        import simple_downloader.gui.main_window as mw
+
+        app = QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_settings = Path(tmpdir) / "settings.json"
+            with patch.object(mw, "SETTINGS_FILE", tmp_settings):
+                with patch.object(mw.GlassModalDialog, "alert"):
+                    win = mw.MainWindow()
+                    initial_theme = win.current_theme
+                    win._toggle_theme()
+                    expected_theme = "light" if initial_theme == "dark" else "dark"
+                    self.assertEqual(win.current_theme, expected_theme)
+                    self.assertTrue(tmp_settings.exists())
+
+                    q_idx = win.combo_settings_quality.findData("1080p")
+                    win.combo_settings_quality.setCurrentIndex(q_idx)
+                    a_idx = win.combo_settings_audio.findData("flac")
+                    win.combo_settings_audio.setCurrentIndex(a_idx)
+                    win._save_settings()
+
+                    win2 = mw.MainWindow()
+                    self.assertEqual(win2.current_theme, expected_theme)
+                    self.assertEqual(win2.combo_quality.currentData(), "1080p")
+                    self.assertEqual(win2.combo_audio_format.currentData(), "flac")
+
+    def test_dead_local_proxy_detection_and_direct_retry_opts(self):
+        from simple_downloader.engine import _is_dead_local_proxy_error, _build_base_ydl_opts
+        from simple_downloader.gui.workers import _clean_error_message
+
+        err_msg = (
+            "Unable to download API page: ('Unable to connect to proxy', "
+            "NewConnectionError(\"HTTPSConnection(host='127.0.0.1', port=2080): "
+            "Failed to establish a new connection: [Errno 111] Connection refused\"))"
+        )
+        self.assertTrue(_is_dead_local_proxy_error(err_msg))
+        self.assertFalse(_is_dead_local_proxy_error("HTTP Error 403: Forbidden"))
+        self.assertFalse(
+            _is_dead_local_proxy_error(
+                "Unable to connect to proxy: HTTPSConnection(host='proxy.corp.example', port=8080): Connection refused"
+            )
+        )
+
+        # Empty string proxy must be preserved so yt-dlp bypasses dead env proxies
+        opts = _build_base_ydl_opts(proxy="")
+        self.assertIn("proxy", opts)
+        self.assertEqual(opts["proxy"], "")
+
+        # ANSI escape codes are stripped for GUI dialogs
+        self.assertEqual(_clean_error_message(RuntimeError("\x1b[0;31mERROR:\x1b[0m Failed")), "ERROR: Failed")
+
+    @patch("yt_dlp.YoutubeDL")
+    def test_authenticated_youtube_download_does_not_force_cookie_incompatible_client(self, mock_ydl_cls):
+        captured_opts = {}
+        mock_instance = MagicMock()
+        mock_instance.download.return_value = 0
+        mock_instance.__enter__.return_value = mock_instance
+
+        def mock_init(opts):
+            nonlocal captured_opts
+            captured_opts = opts
+            return mock_instance
+
+        mock_ydl_cls.side_effect = mock_init
+
+        engine = DownloadEngine()
+        with patch.object(
+            engine,
+            "get_media_info",
+            return_value={"id": "VKXQnBlzqzs", "title": "Test Video", "formats": []},
+        ):
+            engine.download(
+                "https://www.youtube.com/watch?v=VKXQnBlzqzs&t=76s",
+                quality="1440p",
+                browser="firefox",
+                show_progress=False,
+            )
+
+        self.assertEqual(captured_opts.get("cookiesfrombrowser"), ("firefox",))
+        self.assertNotIn("youtube", captured_opts.get("extractor_args", {}))
+        self.assertIn("height<=1440", captured_opts.get("format", ""))
+
 
 if __name__ == "__main__":
     unittest.main()

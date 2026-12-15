@@ -93,6 +93,40 @@ class TestFacebookDownloader(unittest.TestCase):
         hd_fmt = next(f for f in formats if f["format_id"] == "hd")
         self.assertEqual(hd_fmt["url"], "https://video.fbcdn.net/hd.mp4?token=123")
 
+    @patch("requests.get")
+    def test_extract_direct_streams_unescapes_thumbnail_and_cleans_title(self, mock_get):
+        mock_html = """
+        <html>
+        <head>
+            <meta property="og:title" content="92K views · 2.3K reactions | Is Jon Ossoff the next Barack Obama? | The American Outlook" />
+            <meta property="og:image" content="https://scontent.fbcdn.net/img.jpg?oh=123&amp;oe=456" />
+        </head>
+        <body>
+            <script>var x = {"browser_native_hd_url": "https:\\/\\/video.fbcdn.net\\/hd.mp4"};</script>
+        </body>
+        </html>
+        """
+        mock_resp = MagicMock()
+        mock_resp.text = mock_html
+        mock_resp.status_code = 200
+        mock_get.return_value = mock_resp
+
+        fb = FacebookDownloader()
+        info = fb._extract_direct_streams("https://www.facebook.com/reel/999999/")
+        self.assertIsNotNone(info)
+        self.assertEqual(info["title"], "Is Jon Ossoff the next Barack Obama?")
+        self.assertEqual(info["uploader"], "The American Outlook")
+        self.assertEqual(info["thumbnail"], "https://scontent.fbcdn.net/img.jpg?oh=123&oe=456")
+
+    def test_format_display_title_clamps_long_captions(self):
+        from simple_downloader.gui.main_window import _format_display_title
+
+        long_caption = "Is Jon Ossoff the next Barack Obama? " * 10
+        clamped = _format_display_title(long_caption, max_chars=96)
+        self.assertLessEqual(len(clamped), 99)
+        self.assertTrue(clamped.endswith("..."))
+        self.assertEqual(_format_display_title("Short Title"), "Short Title")
+
 
 if __name__ == "__main__":
     unittest.main()

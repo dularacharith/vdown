@@ -11,7 +11,7 @@ import android.widget.ImageView;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
-import com.google.android.material.button.MaterialButton;
+import com.bumptech.glide.Glide;
 import com.vdown.app.R;
 import com.vdown.app.ui.player.PlayerActivity;
 import com.vdown.app.utils.FileUtils;
@@ -55,17 +55,27 @@ public class LibraryAdapter extends RecyclerView.Adapter<LibraryAdapter.ViewHold
         String name = file.getName();
         holder.tvTitle.setText(name);
 
-        String ext = "";
+        String ext = "FILE";
         if (name.contains(".")) {
             ext = name.substring(name.lastIndexOf('.') + 1).toUpperCase(Locale.US);
         }
 
         boolean isAudio = ext.equals("MP3") || ext.equals("FLAC") || ext.equals("M4A") || ext.equals("WAV") || ext.equals("OPUS");
-        holder.ivIcon.setImageResource(isAudio ? R.drawable.ic_audio : R.drawable.ic_video);
+        if (isAudio) {
+            holder.ivIcon.setImageResource(R.drawable.ic_audio);
+        } else {
+            Glide.with(context)
+                    .load(file)
+                    .placeholder(R.drawable.ic_video)
+                    .error(R.drawable.ic_video)
+                    .centerCrop()
+                    .into(holder.ivIcon);
+        }
 
+        holder.tvBadge.setText(ext);
         String sizeStr = FormatUtils.formatBytes(file.length());
         String dateStr = dateFormat.format(new Date(file.lastModified()));
-        holder.tvDetails.setText(ext + " • " + sizeStr + " • " + dateStr);
+        holder.tvDetails.setText(sizeStr + " • " + dateStr);
 
         holder.btnPlay.setOnClickListener(v -> {
             Intent intent = new Intent(context, PlayerActivity.class);
@@ -80,14 +90,16 @@ public class LibraryAdapter extends RecyclerView.Adapter<LibraryAdapter.ViewHold
         });
 
         holder.btnDelete.setOnClickListener(v -> {
+            int adapterPos = holder.getBindingAdapterPosition();
+            if (adapterPos == RecyclerView.NO_POSITION) return;
             new AlertDialog.Builder(context)
                     .setTitle(R.string.confirm_delete)
                     .setMessage("Are you sure you want to delete \"" + file.getName() + "\"?")
                     .setPositiveButton(R.string.btn_delete, (dialog, which) -> {
                         if (file.delete()) {
-                            files.remove(position);
-                            notifyItemRemoved(position);
-                            notifyItemRangeChanged(position, files.size());
+                            files.remove(adapterPos);
+                            notifyItemRemoved(adapterPos);
+                            notifyItemRangeChanged(adapterPos, files.size());
                             if (onItemDeletedCallback != null) {
                                 onItemDeletedCallback.run();
                             }
@@ -105,14 +117,14 @@ public class LibraryAdapter extends RecyclerView.Adapter<LibraryAdapter.ViewHold
 
     static class ViewHolder extends RecyclerView.ViewHolder {
         ImageView ivIcon;
-        TextView tvTitle, tvDetails;
-        MaterialButton btnPlay, btnShare;
-        ImageButton btnDelete;
+        TextView tvTitle, tvBadge, tvDetails;
+        ImageButton btnPlay, btnShare, btnDelete;
 
         public ViewHolder(@NonNull View itemView) {
             super(itemView);
             ivIcon = itemView.findViewById(R.id.iv_library_icon);
             tvTitle = itemView.findViewById(R.id.tv_library_title);
+            tvBadge = itemView.findViewById(R.id.tv_library_badge);
             tvDetails = itemView.findViewById(R.id.tv_library_details);
             btnPlay = itemView.findViewById(R.id.btn_library_play);
             btnShare = itemView.findViewById(R.id.btn_library_share);

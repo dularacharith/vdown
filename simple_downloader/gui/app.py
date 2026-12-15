@@ -28,7 +28,7 @@ def main():
 
     app = QApplication(sys.argv)
     app.setApplicationName("VDown")
-    app.setApplicationDisplayName("VDown - Universal Media Downloader")
+    app.setApplicationDisplayName("VDown")
     app.setOrganizationName("VDown")
 
     app_icon = get_app_icon()

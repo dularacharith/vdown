@@ -3,7 +3,6 @@ package com.vdown.app.ui.adapters;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
@@ -42,7 +41,7 @@ public class DownloadAdapter extends RecyclerView.Adapter<DownloadAdapter.ViewHo
 
         String speedStr = FormatUtils.formatSpeed(item.getSpeedBytesPerSec());
         String etaStr = FormatUtils.formatEta(item.getEtaSeconds());
-        holder.tvStatus.setText("Downloading: " + speedStr + " • " + etaStr);
+        holder.tvStatus.setText(item.getProgressPercent() + "% · " + speedStr + " · " + etaStr);
 
         holder.progress.setProgress(item.getProgressPercent());
 
@@ -75,7 +74,7 @@ public class DownloadAdapter extends RecyclerView.Adapter<DownloadAdapter.ViewHo
         ImageView ivIcon;
         TextView tvTitle, tvStatus, tvSize, tvPercent;
         LinearProgressIndicator progress;
-        ImageButton btnCancel;
+        View btnCancel;
 
         public ViewHolder(@NonNull View itemView) {
             super(itemView);

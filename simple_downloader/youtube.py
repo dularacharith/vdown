@@ -157,15 +157,24 @@ class YouTubeDownloader:
             user_agent=user_agent,
             referer=referer,
         )
+        has_cookies = bool(ydl_opts.get("cookiesfrombrowser") or ydl_opts.get("cookiefile"))
+        ext_args: Dict[str, Any] = {
+            "youtubetab": {
+                "skip": ["authcheck"],
+            },
+        }
+        # Only use android_vr when unauthenticated; yt-dlp skips android_vr if cookies are present,
+        # which would otherwise leave only "web" and cap formats to 360p (format 18).
+        if not has_cookies:
+            ext_args["youtube"] = {
+                "player_client": ["android_vr", "web"],
+            }
         ydl_opts.update({
             "quiet": True,
             "no_warnings": True,
+            "extract_flat": "in_playlist",
             "skip_download": True,
-            "extractor_args": {
-                "youtube": {
-                    "player_client": ["android_vr", "web"],
-                }
-            },
+            "extractor_args": ext_args,
         })
 
         try:
@@ -178,6 +187,17 @@ class YouTubeDownloader:
                     if is_short or (h > w and 0 < duration <= 180):
                         info["is_youtube_shorts"] = True
                         info["is_short"] = True
+                    entries = info.get("entries")
+                    if entries is not None:
+                        if not isinstance(entries, list):
+                            entries = list(entries)
+                            info["entries"] = entries
+                        info["is_playlist"] = True
+                        info["playlist_count"] = len(entries)
+                    elif info.get("_type") == "playlist":
+                        info["is_playlist"] = True
+                    else:
+                        info["is_playlist"] = False
                     return info
         except Exception as e:
             logger.debug(f"Direct yt-dlp extract failed on YouTube URL: {e}")
