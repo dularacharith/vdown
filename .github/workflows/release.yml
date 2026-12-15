@@ -1,4 +1,4 @@
-name: Build and Release VDown (APK & Windows EXE)
+name: Build and Release VDown (Windows Installer, Android APK, Linux AppImage)
 
 on:
   push:
@@ -10,48 +10,84 @@ permissions:
   contents: write
 
 jobs:
-  publish-release:
-    name: Publish GitHub Release with APK
+  create-release:
+    name: Create or Update GitHub Release
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify APK Asset
-        run: |
-          if [ ! -f "vdown.apk" ]; then
-            echo "Error: vdown.apk not found in repository root!"
-            exit 1
-          fi
-          echo "Found vdown.apk ($(ls -lh vdown.apk | awk '{print $5}'))"
-
-      - name: Publish Release to GitHub
+      - name: Ensure GitHub Release Exists
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${GITHUB_REF_NAME}"
           if [ -z "${TAG}" ] || [ "${GITHUB_REF_TYPE}" != "tag" ]; then
-            TAG="v2.0.0"
+            TAG="v2.1.0"
           fi
           echo "Target Release Tag: ${TAG}"
 
-          # Ensure the release exists or create it
           if ! gh release view "${TAG}" >/dev/null 2>&1; then
             echo "Creating release ${TAG}..."
             gh release create "${TAG}" --title "VDown Release ${TAG}" --notes-file .github/release_notes.md
+          else
+            echo "Updating release ${TAG}..."
+            gh release edit "${TAG}" --title "VDown Release ${TAG}" --notes-file .github/release_notes.md
           fi
 
-          echo "Updating release notes and uploading vdown.apk..."
-          gh release edit "${TAG}" --title "VDown Release ${TAG}" --notes-file .github/release_notes.md
+  build-android-apk:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    needs: create-release
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Build Android Release APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Verify and Stage APK
+        run: |
+          APK_PATH="android/app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "${APK_PATH}" ]; then
+            echo "Error: ${APK_PATH} was not built!"
+            exit 1
+          fi
+          cp "${APK_PATH}" vdown.apk
+          ls -lh vdown.apk
+
+      - name: Upload Android APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vdown-android-apk
+          path: vdown.apk
+
+      - name: Upload vdown.apk to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [ -z "${TAG}" ] || [ "${GITHUB_REF_TYPE}" != "tag" ]; then
+            TAG="v2.1.0"
+          fi
           gh release upload "${TAG}" vdown.apk --clobber
 
-          echo "Release ${TAG} current assets:"
-          gh release view "${TAG}"
-
-  build-windows-exe:
-    name: Build Standalone Windows Executable
+  build-windows-installer:
+    name: Build Windows EXE & Installer
     runs-on: windows-latest
-    needs: publish-release
+    needs: create-release
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -74,37 +110,134 @@ jobs:
           pyinstaller --noconfirm --clean --onefile --windowed \
             --name "vdown" \
             --icon "assets/icon.ico" \
+            --add-data "simple_downloader/gui/icon.png;simple_downloader/gui" \
+            --add-data "assets/icon.png;assets" \
             --collect-all "simple_downloader" \
             --collect-all "yt_dlp" \
+            --collect-all "imageio_ffmpeg" \
             simple_downloader/gui/app.py
 
-      - name: Verify Executable Built
+      - name: Build Windows Installer with Inno Setup
         shell: bash
         run: |
-          if [ ! -f "dist/vdown.exe" ]; then
-            echo "Error: dist/vdown.exe was not created!"
+          TAG="${GITHUB_REF_NAME}"
+          if [ -z "${TAG}" ] || [ "${GITHUB_REF_TYPE}" != "tag" ]; then
+            TAG="v2.1.0"
+          fi
+          VER="${TAG#v}"
+
+          ISCC_BIN="$(command -v ISCC.exe || true)"
+          if [ -z "${ISCC_BIN}" ] && [ -f "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ]; then
+            ISCC_BIN="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+          fi
+          if [ -z "${ISCC_BIN}" ]; then
+            choco install innosetup -y
+            ISCC_BIN="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+          fi
+
+          "${ISCC_BIN}" "/DMyAppVersion=${VER}" ".github/installer/vdown.iss"
+
+      - name: Verify Windows Assets
+        shell: bash
+        run: |
+          if [ ! -f "dist/vdown.exe" ] || [ ! -f "dist/vdown-setup.exe" ]; then
+            echo "Error: Windows EXE or installer missing!"
+            ls -la dist || true
             exit 1
           fi
-          echo "Windows executable created successfully:"
-          ls -lh dist/vdown.exe
+          ls -lh dist/vdown.exe dist/vdown-setup.exe
 
-      - name: Upload vdown.exe Artifact
+      - name: Upload Windows Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: vdown-windows-exe
-          path: dist/vdown.exe
+          name: vdown-windows
+          path: |
+            dist/vdown.exe
+            dist/vdown-setup.exe
 
-      - name: Upload vdown.exe to GitHub Release
+      - name: Upload Windows Assets to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
           TAG="${GITHUB_REF_NAME}"
           if [ -z "${TAG}" ] || [ "${GITHUB_REF_TYPE}" != "tag" ]; then
-            TAG="v2.0.0"
+            TAG="v2.1.0"
           fi
-          echo "Target Release Tag: ${TAG}"
-          echo "Uploading dist/vdown.exe to release ${TAG}..."
-          gh release upload "${TAG}" dist/vdown.exe --clobber
-          echo "Release ${TAG} all assets:"
-          gh release view "${TAG}"
+          gh release upload "${TAG}" dist/vdown-setup.exe dist/vdown.exe --clobber
+
+  build-linux-appimage:
+    name: Build Linux AppImage
+    runs-on: ubuntu-latest
+    needs: create-release
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Build Dependencies
+        run: |
+          python -m pip install --upgrade pip setuptools wheel
+          python -m pip install pyinstaller pycryptodomex
+          python -m pip install -e .
+
+      - name: Build Linux Bundle with PyInstaller
+        run: |
+          pyinstaller --noconfirm --clean --onedir --windowed \
+            --name "vdown" \
+            --icon "assets/icon.png" \
+            --add-data "simple_downloader/gui/icon.png:simple_downloader/gui" \
+            --add-data "assets/icon.png:assets" \
+            --collect-all "simple_downloader" \
+            --collect-all "yt_dlp" \
+            --collect-all "imageio_ffmpeg" \
+            simple_downloader/gui/app.py
+
+      - name: Package AppDir and Build AppImage
+        run: |
+          rm -rf AppDir
+          mkdir -p AppDir/usr/bin AppDir/usr/share/applications AppDir/usr/share/icons/hicolor/256x256/apps
+          cp -a dist/vdown/* AppDir/usr/bin/
+
+          cat <<'EOF' > AppDir/AppRun
+          #!/bin/sh
+          HERE="$(dirname "$(readlink -f "$0")")"
+          exec "$HERE/usr/bin/vdown" "$@"
+          EOF
+          chmod +x AppDir/AppRun
+
+          sed 's|^Exec=.*|Exec=vdown|' vdown.desktop > AppDir/vdown.desktop
+          cp AppDir/vdown.desktop AppDir/usr/share/applications/vdown.desktop
+          cp assets/icon.png AppDir/vdown.png
+          cp assets/icon.png AppDir/.DirIcon
+          cp assets/icon.png AppDir/usr/share/icons/hicolor/256x256/apps/vdown.png
+
+          wget -q -O appimagetool-x86_64.AppImage "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+          chmod +x appimagetool-x86_64.AppImage
+          ARCH=x86_64 ./appimagetool-x86_64.AppImage --appimage-extract-and-run AppDir VDown-x86_64.AppImage
+
+          if [ ! -f "VDown-x86_64.AppImage" ]; then
+            echo "Error: VDown-x86_64.AppImage was not created!"
+            exit 1
+          fi
+          ls -lh VDown-x86_64.AppImage
+
+      - name: Upload Linux AppImage Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vdown-linux-appimage
+          path: VDown-x86_64.AppImage
+
+      - name: Upload Linux AppImage to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [ -z "${TAG}" ] || [ "${GITHUB_REF_TYPE}" != "tag" ]; then
+            TAG="v2.1.0"
+          fi
+          gh release upload "${TAG}" VDown-x86_64.AppImage --clobber

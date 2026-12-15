@@ -1,19 +1,18 @@
-## VDown Desktop, Mobile & CLI Media Downloader
+## VDown v2.1.0 — Liquid Glass Studio Release
 
-A versatile media downloader available as a **Windows standalone desktop app**, a **native Android app**, and a **Python CLI**.
+A fast, versatile media downloader available as a **Windows Desktop App & Installer**, **Linux AppImage**, **Native Android App**, and **Python CLI**.
 
-### 🌟 Key Highlights
-- 🖥️ **Windows Desktop GUI Application**: Modern standalone application with Dark/AMOLED theme, format selectors, live download speed, ETA countdown, and library history.
-- 🦊 **Automatic Firefox & Browser Cookie Detection**: Automatically extracts session cookies from Mozilla Firefox, Chrome, Brave, and Edge to bypass anti-bot verification and download login-protected/age-gated media.
-- 📱 **Native Android Companion App**: Full Material Design 3 app featuring dark/AMOLED theme, smooth bottom navigation, in-app media player, and gallery integration.
-- ⚡ **Facebook Videos & Reels Engine**: Direct extraction of HD/SD CDN streams from Facebook reels, videos, and mobile `/share/r/` & `/share/v/` links without requiring login.
-- 🔗 **Android System Share Sheet**: Share any video or Reel directly from Facebook, TikTok, Instagram, YouTube, or web browsers to VDown for instant one-tap downloading.
-- 🎵 **Studio-Quality Audio Extraction**: 320 kbps MP3, Lossless FLAC, M4A, and WAV extraction.
-- 🎬 **TikTok Watermark-Free Engine**: Clean MP4 video downloads and HD photo slideshows.
+### 🌟 What's New in v2.1.0
+- 🪟 **Liquid Glass Desktop Polish**: Fixed confirmation modal (`GlassModalDialog`) text clipping & badge alignment, and redesigned all dropdowns (`GlassComboBox`) with crisp vector chevrons and floating rounded glass menus across Dark and Light themes.
+- 📱 **Android App — Liquid Glass Studio Redesign (Concept A)**: Redesigned the native Android companion app with a deep obsidian ambient canvas, floating frosted glass bottom navigation dock, pill URL omni-bar, glass format chips, luminous download progress cards, and interactive default quality presets.
+- 🐧 **Linux AppImage Packaging**: Added standalone `VDown-x86_64.AppImage` bundle for Linux desktops alongside the Windows `.exe` installer (`vdown-setup.exe`) and portable `vdown.exe`.
+- ⚡ **YouTube & Social Engine Fixes**: Improved HTTP 403 audio fallback handling and browser session cookie detection.
 
 ### 📥 Downloads
-- **Windows Standalone App**: Download [**vdown.exe**](https://github.com/dularacharith/vdown/releases/latest/download/vdown.exe) (double-click to run, no installation or Python required).
-- **Android Mobile App**: Download [**vdown.apk**](https://github.com/dularacharith/vdown/releases/latest/download/vdown.apk) to install on your mobile device.
+- **Windows Installer (.exe)**: [**vdown-setup.exe**](https://github.com/dularacharith/vdown/releases/download/v2.1.0/vdown-setup.exe) (Guided installer with Start Menu & optional Desktop shortcut)
+- **Windows Portable (.exe)**: [**vdown.exe**](https://github.com/dularacharith/vdown/releases/download/v2.1.0/vdown.exe) (Single-file executable, no installation required)
+- **Android Mobile App (.apk)**: [**vdown.apk**](https://github.com/dularacharith/vdown/releases/download/v2.1.0/vdown.apk)
+- **Linux Portable (.AppImage)**: [**VDown-x86_64.AppImage**](https://github.com/dularacharith/vdown/releases/download/v2.1.0/VDown-x86_64.AppImage) (`chmod +x VDown-x86_64.AppImage && ./VDown-x86_64.AppImage`)
 
 ---
 ### 💻 Source & Script Installation
