@@ -44,13 +44,26 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '17'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "${SDK_ROOT}" ]; then
+            echo "Error: Preinstalled Android SDK not found at ${SDK_ROOT}"
+            exit 1
+          fi
+          echo "ANDROID_HOME=${SDK_ROOT}" >> "${GITHUB_ENV}"
+          echo "ANDROID_SDK_ROOT=${SDK_ROOT}" >> "${GITHUB_ENV}"
+
+          SDKMANAGER="${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "${SDKMANAGER}" ]; then
+            yes | "${SDKMANAGER}" --licenses >/dev/null 2>&1 || true
+            "${SDKMANAGER}" "platforms;android-34" "build-tools;34.0.0"
+          fi
 
       - name: Build Android Release APK
         run: |
@@ -118,24 +131,41 @@ jobs:
             simple_downloader/gui/app.py
 
       - name: Build Windows Installer with Inno Setup
-        shell: bash
+        shell: pwsh
         run: |
-          TAG="${GITHUB_REF_NAME}"
-          if [ -z "${TAG}" ] || [ "${GITHUB_REF_TYPE}" != "tag" ]; then
-            TAG="v2.1.0"
-          fi
-          VER="${TAG#v}"
+          $tag = $env:GITHUB_REF_NAME
+          if ([string]::IsNullOrEmpty($tag) -or $env:GITHUB_REF_TYPE -ne "tag") {
+            $tag = "v2.1.0"
+          }
+          $ver = $tag -replace '^v', ''
 
-          ISCC_BIN="$(command -v ISCC.exe || true)"
-          if [ -z "${ISCC_BIN}" ] && [ -f "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ]; then
-            ISCC_BIN="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
-          fi
-          if [ -z "${ISCC_BIN}" ]; then
+          $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) {
+            foreach ($candidate in @(
+              "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
+              "C:\Program Files\Inno Setup 6\ISCC.exe"
+            )) {
+              if (Test-Path $candidate) { $iscc = $candidate; break }
+            }
+          }
+          if (-not $iscc) {
             choco install innosetup -y
-            ISCC_BIN="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
-          fi
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            foreach ($candidate in @(
+              "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
+              "C:\Program Files\Inno Setup 6\ISCC.exe"
+            )) {
+              if (Test-Path $candidate) { $iscc = $candidate; break }
+            }
+          }
+          if (-not $iscc) {
+            Write-Error "ISCC.exe not found!"
+            exit 1
+          }
 
-          "${ISCC_BIN}" "/DMyAppVersion=${VER}" ".github/installer/vdown.iss"
+          Write-Host "Using ISCC: $iscc (version=$ver)"
+          & $iscc "/DMyAppVersion=$ver" ".github/installer/vdown.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Verify Windows Assets
         shell: bash
