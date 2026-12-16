@@ -1,102 +1,121 @@
 package com.vdown.app.utils;
 
+import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Environment;
+import android.provider.DocumentsContract;
+import android.webkit.MimeTypeMap;
+import android.widget.Toast;
 import androidx.core.content.FileProvider;
+import com.vdown.app.R;
+import com.vdown.app.data.MediaEntry;
 import java.io.File;
-import java.util.ArrayList;
+import java.io.IOException;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
-public class FileUtils {
+public final class FileUtils {
+    private FileUtils() {}
 
-    public static File getVDownDirectory() {
-        File downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
-        File vdownDir = new File(downloadsDir, "vdown");
-        if (!vdownDir.exists()) {
-            vdownDir.mkdirs();
-        }
-        return vdownDir;
+    private static File defaultFolder() {
+        return new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "vdown");
     }
 
-    public static File createUniqueFile(String baseName, String extension) {
-        File dir = getVDownDirectory();
-        String safeName = FormatUtils.sanitizeFilename(baseName);
-        File target = new File(dir, safeName + "." + extension);
-        int counter = 1;
-        while (target.exists()) {
-            target = new File(dir, safeName + "_" + counter + "." + extension);
-            counter++;
+    public static File createUniqueFile(String baseName, String extension) throws IOException {
+        File dir = defaultFolder();
+        if (!dir.isDirectory() && !dir.mkdirs() && !dir.isDirectory()) {
+            throw new IOException("Could not create Downloads/vdown");
+        }
+        String name = FormatUtils.sanitizeFilename(baseName);
+        File target = new File(dir, name + "." + extension);
+        for (int i = 1; !target.createNewFile(); i++) {
+            target = new File(dir, name + "_" + i + "." + extension);
         }
         return target;
     }
 
     public static void scanMediaFile(Context context, File file) {
-        if (context == null || file == null || !file.exists()) return;
-        MediaScannerConnection.scanFile(
-                context.getApplicationContext(),
-                new String[]{file.getAbsolutePath()},
-                null,
-                (path, uri) -> {}
-        );
+        MediaScannerConnection.scanFile(context.getApplicationContext(),
+                new String[]{file.getAbsolutePath()}, null, null);
     }
 
     public static List<File> getLibraryFiles() {
-        File dir = getVDownDirectory();
-        if (!dir.exists() || !dir.isDirectory()) {
-            return new ArrayList<>();
-        }
-        File[] files = dir.listFiles((d, name) -> {
-            String lower = name.toLowerCase();
-            return lower.endsWith(".mp4") || lower.endsWith(".mkv") || lower.endsWith(".webm")
-                    || lower.endsWith(".mp3") || lower.endsWith(".flac") || lower.endsWith(".m4a")
-                    || lower.endsWith(".wav") || lower.endsWith(".opus");
+        File[] files = defaultFolder().listFiles(file -> {
+            String lower = file.getName().toLowerCase(Locale.ROOT);
+            return file.isFile() && (lower.endsWith(".mp4") || lower.endsWith(".mkv") || lower.endsWith(".webm")
+                    || isAudioName(lower));
         });
-        if (files == null) return new ArrayList<>();
-        List<File> fileList = new ArrayList<>(Arrays.asList(files));
-        // Sort descending by last modified
-        fileList.sort((f1, f2) -> Long.compare(f2.lastModified(), f1.lastModified()));
-        return fileList;
+        return files == null ? java.util.Collections.emptyList() : Arrays.asList(files);
+    }
+
+    public static boolean isAudioFile(File file) {
+        return isAudioName(file.getName().toLowerCase(Locale.ROOT));
+    }
+
+    private static boolean isAudioName(String name) {
+        return name.endsWith(".mp3") || name.endsWith(".flac") || name.endsWith(".m4a")
+                || name.endsWith(".wav") || name.endsWith(".opus") || name.endsWith(".aac")
+                || name.endsWith(".ogg");
+    }
+
+    public static String mimeType(String name, boolean audio) {
+        int dot = name.lastIndexOf('.');
+        String extension = dot < 0 ? "" : name.substring(dot + 1).toLowerCase(Locale.ROOT);
+        String type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension);
+        if (type != null && type.startsWith(audio ? "audio/" : "video/")) return type;
+        return audio ? "audio/mpeg" : "video/mp4";
     }
 
     public static Uri getFileUri(Context context, File file) {
-        return FileProvider.getUriForFile(
-                context,
-                context.getPackageName() + ".fileprovider",
-                file
-        );
+        return FileProvider.getUriForFile(context, context.getPackageName() + ".fileprovider", file);
     }
 
-    public static void shareFile(Context context, File file) {
-        if (context == null || file == null || !file.exists()) return;
-        Uri uri = getFileUri(context, file);
-        String mimeType = file.getName().toLowerCase().endsWith(".mp3")
-                || file.getName().toLowerCase().endsWith(".flac")
-                || file.getName().toLowerCase().endsWith(".m4a")
-                || file.getName().toLowerCase().endsWith(".wav") ? "audio/*" : "video/*";
-
-        Intent intent = new Intent(Intent.ACTION_SEND);
-        intent.setType(mimeType);
-        intent.putExtra(Intent.EXTRA_STREAM, uri);
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        context.startActivity(Intent.createChooser(intent, "Share media via"));
+    public static boolean delete(Context context, MediaEntry entry) {
+        if (!entry.location().startsWith("content:")) return new File(entry.location()).delete();
+        Uri uri = Uri.parse(entry.location());
+        try {
+            if (DocumentsContract.isDocumentUri(context, uri)) {
+                return DocumentsContract.deleteDocument(context.getContentResolver(), uri);
+            }
+            return context.getContentResolver().delete(uri, null, null) > 0;
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
-    public static void openFileWithExternalApp(Context context, File file) {
-        if (context == null || file == null || !file.exists()) return;
-        Uri uri = getFileUri(context, file);
-        String mimeType = file.getName().toLowerCase().endsWith(".mp3")
-                || file.getName().toLowerCase().endsWith(".flac")
-                || file.getName().toLowerCase().endsWith(".m4a")
-                || file.getName().toLowerCase().endsWith(".wav") ? "audio/*" : "video/*";
+    public static void shareMedia(Context context, MediaEntry entry) {
+        launchChooser(context, entry, true);
+    }
 
-        Intent intent = new Intent(Intent.ACTION_VIEW);
-        intent.setDataAndType(uri, mimeType);
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        context.startActivity(Intent.createChooser(intent, "Open media with"));
+    public static void openMedia(Context context, MediaEntry entry) {
+        launchChooser(context, entry, false);
+    }
+
+    private static void launchChooser(Context context, MediaEntry entry, boolean share) {
+        try {
+            Uri uri = entry.contentUri(context);
+            Intent action = new Intent(share ? Intent.ACTION_SEND : Intent.ACTION_VIEW);
+            if (share) {
+                action.setType(entry.mimeType());
+                action.putExtra(Intent.EXTRA_STREAM, uri);
+            } else {
+                action.setDataAndType(uri, entry.mimeType());
+                if (context.getPackageManager().queryIntentActivities(action, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY).isEmpty()) {
+                    Toast.makeText(context, R.string.no_media_player, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+            }
+            action.setClipData(ClipData.newUri(context.getContentResolver(), entry.name(), uri));
+            action.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            context.startActivity(Intent.createChooser(action,
+                    context.getString(share ? R.string.btn_share : R.string.choose_player)));
+        } catch (ActivityNotFoundException | IllegalArgumentException | SecurityException e) {
+            Toast.makeText(context, R.string.media_unavailable, Toast.LENGTH_SHORT).show();
+        }
     }
 }

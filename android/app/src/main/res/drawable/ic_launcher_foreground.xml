@@ -1,21 +1,7 @@
-<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <group
-        android:scaleX="1.8"
-        android:scaleY="1.8"
-        android:translateX="32.4"
-        android:translateY="32.4">
-        <!-- Shield / Diamond container -->
-        <path
-            android:fillColor="#6C5CE7"
-            android:pathData="M12,2L2,7v6c0,5.55 3.84,10.74 9,12 5.16,-1.26 9,-6.45 9,-12V7L12,2z" />
-        <!-- Download Arrow -->
-        <path
-            android:fillColor="#00CEC9"
-            android:pathData="M16.59,11.59L13,15.17V7h-2v8.17l-3.59,-3.58L6,13l6,6 6,-6z" />
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.74" android:scaleY="0.74" android:translateY="-1">
+        <path android:fillColor="#FBF0DE" android:pathData="M27,27H35Q39,27 41,31L54,59L67,31Q69,27 73,27H81Q84,27 82.5,30L57.5,77Q56.5,79 54,79Q51.5,79 50.5,77L25.5,30Q24,27 27,27Z" />
+        <path android:fillColor="#FFB380" android:pathData="M49,82H59A1.5,1.5 0,0 1,59 85H49A1.5,1.5 0,0 1,49 82Z" />
     </group>
 </vector>

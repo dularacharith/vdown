@@ -1,242 +1,148 @@
-# vdown
+<p align="center">
+  <img src="assets/readme/vdown-mark.webp" alt="vdown launcher mark" width="88">
+</p>
 
-[![Release](https://img.shields.io/github/v/release/dularacharith/vdown?include_prereleases&style=for-the-badge&logo=github&color=8B5CF6)](https://github.com/dularacharith/vdown/releases/latest)
-[![Download Windows EXE](https://img.shields.io/badge/Download-Windows%20EXE%20(v2.0.0)-0078D7?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/dularacharith/vdown/releases/latest/download/vdown.exe)
-[![Download APK](https://img.shields.io/badge/Download-Android%20APK%20(v2.0.0)-00C853?style=for-the-badge&logo=android&logoColor=white)](https://github.com/dularacharith/vdown/releases/latest/download/vdown.apk)
-[![License: MIT](https://img.shields.io/badge/License-MIT-06B6D4?style=for-the-badge)](LICENSE)
+<h1 align="center">vdown</h1>
 
-A fast, versatile media downloader available as a **modern desktop GUI application** (Windows/Linux/macOS), a **powerful command-line tool** (Python), and a **native mobile app** (Android). Download videos, audio, streams, and direct media files from virtually any link on the web.
+<p align="center">Inspect a media link, choose a format, and save it for offline playback.</p>
 
-> 🖥️ **Windows Standalone App**: [**Download vdown.exe**](https://github.com/dularacharith/vdown/releases/latest/download/vdown.exe) (double-click to run immediately, no Python or installation required).
-> 📱 **Android Mobile App**: [**Download vdown.apk**](https://github.com/dularacharith/vdown/releases/latest/download/vdown.apk) or grab it from the repository root: [`vdown.apk`](vdown.apk).
+<p align="center">
+  <a href="https://github.com/dularacharith/vdown/releases/download/android-v2.1.1/vdown.apk"><strong>Download Android APK</strong></a>
+  · <a href="https://github.com/dularacharith/vdown/releases/tag/v2.1.0">Desktop downloads</a>
+  · <a href="#command-line">Command-line examples</a>
+</p>
 
-## Features
+## Get vdown
 
-- **Desktop GUI Application**: Full-featured PyQt6 desktop interface with Dark/AMOLED theme, format selectors, live download speed, ETA countdown, and library history (Native macOS `.app` bundle supported).
-- **YouTube Shorts**: Dedicated support for **YouTube Shorts** (vertical 9:16 videos) with automatic resolution handling (1080p vertical, 720p, etc.) without downscaling or format distortion.
-- **Universal Link Support**: Downloads from YouTube, YouTube Shorts, Facebook, Instagram, TikTok (without watermark), Twitter/X, Vimeo, Reddit, Twitch, and 1800+ other platforms.
-- **Safari, Firefox & Browser Cookie Auto-Detection**: Automatically detects active session cookies from **Apple Safari** (macOS), **Mozilla Firefox**, **Google Chrome**, **Brave**, and **Microsoft Edge** to seamlessly bypass bot checks and download login-protected/age-gated media.
-- **YouTube Playlists**: Downloads complete playlists or specific track ranges into organized folders with track numbers (`01 - Title.mp4`).
-- **Studio-Quality Audio Extraction**: Extract audio in lossless **FLAC** (bit-perfect studio quality), **320 kbps MP3** (extreme high quality), **M4A/AAC**, **WAV** (lossless uncompressed PCM), and **OPUS**.
-- **Interactive Audio Menu**: Select formats and bitrates (320k, 256k, 192k, 128k, VBR, custom) directly from a guided wizard.
-- **TikTok Engine**: Downloads videos without watermarks, and turns photo carousels into HD video slideshows with background audio.
-- **Webpage Scraper**: Automatically finds and extracts embedded video streams on arbitrary websites and blogs.
-- **Direct Streaming & Resumes**: Resumable HTTP/HTTPS file downloads with `Range: bytes=` support and strict Content-Type validation.
-- **Real-Time Speed & ETA**: Dynamic progress bar displaying speed in **MB/s** (and Mbps) with live countdown.
+| Platform | Get started |
+| --- | --- |
+| **Android 8.0 or later** | [Download vdown 2.1.1](https://github.com/dularacharith/vdown/releases/download/android-v2.1.1/vdown.apk) · [Android release notes](https://github.com/dularacharith/vdown/releases/tag/android-v2.1.1) |
+| **Windows** | [Installer](https://github.com/dularacharith/vdown/releases/download/v2.1.0/vdown-setup.exe) · [Portable EXE](https://github.com/dularacharith/vdown/releases/download/v2.1.0/vdown.exe) |
+| **Linux x86-64** | [AppImage](https://github.com/dularacharith/vdown/releases/download/v2.1.0/VDown-x86_64.AppImage) |
+| **macOS, Linux, or Windows from source** | [Desktop and CLI installation](#install-from-source) |
 
----
+## Android
 
-## Prerequisites
+<table>
+  <tr>
+    <td width="25%">
+      <img src="assets/readme/android-home.webp" alt="vdown Android Home with an inspected sample link and video and audio options">
+    </td>
+    <td width="75%">
+      <img src="assets/readme/android-themes.webp" alt="vdown Android Settings in Terracotta, Purple and White, and AMOLED Black">
+    </td>
+  </tr>
+</table>
 
-- **Python**: 3.9 or higher (macOS system Python 3.9+ supported out of the box)
-- **FFmpeg**: Required for audio/video merging and format conversion
+*Android app screenshots captured from the native Views in a test environment. Home shows sample media.*
 
-```bash
-# macOS (via Homebrew)
-brew install ffmpeg
+1. Paste a URL on **Home**, tap the chain-link shortcut from any tab, or share a link to **vdown** through the Android share menu.
+2. Tap **Check link**, choose **Video** or **Audio**, and confirm the download. Available streams and resolutions depend on the source.
+3. Follow progress in **Downloads**. Tap a completed entry in **History** to find it in **Library**.
+4. Tap a thumbnail for a centered preview. **Open in player** lets you choose a compatible app installed on the phone. The three-dot menu also offers sharing and deletion.
 
-# Windows (via winget)
-winget install Python.Python.3.12
-winget install Gyan.FFmpeg
+**Settings** includes Terracotta, Purple & White, and AMOLED Black themes, preferred video and audio options, and a **Save location** folder picker. The default folder is `Downloads/vdown`. New transfers use the selected folder. Background transfers use Android system notifications.
 
-# Arch Linux
-sudo pacman -S ffmpeg python
+<details>
+  <summary>View the Android design board</summary>
 
-# Ubuntu / Debian
-sudo apt install ffmpeg python3 python3-venv
-```
+  <img src="assets/readme/android-design-board.webp" alt="Approved Terracotta design mockups for Home, Downloads, and Library">
+  <p><em>Design mockups with illustrative media.</em></p>
+</details>
 
----
+To install with ADB, connect a device with USB debugging enabled and run `adb install -r vdown.apk`. Android requires matching signing certificates for an in-place update. The APK for this release uses a different certificate from the public v2.1.0 APK.
 
-## Installation
+## Desktop
 
-### macOS / Linux
+![vdown desktop app showing the link inspector and format controls with sample media](assets/readme/desktop-inspection.webp)
+
+*Screenshot of the PyQt6 desktop app with a sample media entry.*
+
+The desktop app has light and dark themes, video and audio selectors, a playlist item picker, and a searchable library. Inspect a link to see its metadata, set a destination, then follow transfer speed and ETA. From the library, you can play a file or open its containing folder.
+
+On Linux, make the downloaded AppImage executable with `chmod +x VDown-x86_64.AppImage`, then run `./VDown-x86_64.AppImage`.
+
+### Install from source
+
+Use Python 3.9 or later. Install FFmpeg for stream merging and audio conversion, then clone the repository.
+
 ```bash
 git clone https://github.com/dularacharith/vdown.git
 cd vdown
-./install.sh
-```
-- On **macOS**: Automatically configures the environment, symlinks `vdown` and `vdown-gui`, and generates a native macOS application at `~/Applications/VDown.app` with Retina icon support.
-- On **Linux**: Sets up virtual environment and desktop shortcuts.
-
-### Windows (CMD or PowerShell)
-```cmd
-git clone https://github.com/dularacharith/vdown.git
-cd vdown
-install.bat
-```
-After running `install.bat`, you can launch:
-- `.\vdown-gui.bat` for the **Modern Desktop GUI**
-- `.\vdown.bat` for the **Command Line Interface**
-
----
-
-## Usage
-
-### 1. Modern Desktop GUI Application
-Launch the graphical interface anytime:
-```bash
-# On Linux / macOS:
-vdown-gui
-# Or via CLI flag:
-vdown --gui
-
-# On Windows:
-.\vdown-gui.bat
-```
-The GUI features:
-- One-click clipboard pasting and link inspection
-- Auto-detected browser cookie badges (e.g. **Firefox**)
-- Stream format & quality selectors
-- Real-time download progress bar with speed (MB/s and Mbps) and ETA
-- Downloaded media library with direct play and show in folder actions
-
-### 2. Interactive CLI Mode
-Run `vdown` without arguments for a guided terminal wizard:
-```bash
-vdown
-```
-- For playlists: prompts whether to download the entire playlist or a specific range (`1-10`).
-- For audio: lets you pick between MP3 (with selectable bitrate: 320k, 256k, 192k, 128k), Lossless FLAC, M4A, WAV, or OPUS.
-
-### 2. Download YouTube Playlists
-```bash
-# Download entire playlist into an organized folder
-vdown "https://www.youtube.com/playlist?list=PL..."
-
-# Download specific items from playlist (e.g. items 1 to 10)
-vdown "https://www.youtube.com/playlist?list=PL..." --playlist-items 1-10
-
-# Download only the single video from a link containing &list=...
-vdown "https://www.youtube.com/watch?v=...&list=..." --no-playlist
 ```
 
-### 3. Download YouTube Shorts (Vertical 9:16 Video)
-```bash
-# Download YouTube Short in best available vertical quality
-vdown "https://www.youtube.com/shorts/..."
+| Platform | Install | Launch |
+| --- | --- | --- |
+| **macOS / Linux** | `bash install.sh` | `vdown-gui` or `vdown` |
+| **Windows** | `.\install.bat` | `.\vdown-gui.bat` or `.\vdown.bat` |
+| **Python environment** | `python -m pip install -e .` | `vdown-gui` or `vdown` |
 
-# Download YouTube Short in full 1080p vertical resolution (1080x1920)
-vdown "https://www.youtube.com/shorts/..." -q 1080p
+The macOS installer also creates `~/Applications/VDown.app`. You can launch the interface from the CLI with `vdown --gui`.
 
-# Extract soundtrack from YouTube Short as 320 kbps MP3 or lossless FLAC
-vdown "https://www.youtube.com/shorts/..." -a --audio-format mp3
-```
+## Command line
 
-### 4. Extract Audio (Lossless FLAC & 320 kbps MP3)
-```bash
-# Extract 320 kbps MP3 (default audio bitrate is 320 kbps)
-vdown "https://www.youtube.com/watch?v=..." -a
-
-# Extract bit-perfect lossless FLAC audio
-vdown "https://www.youtube.com/watch?v=..." -a --audio-format flac
-
-# Extract whole playlist as lossless FLAC tracks
-vdown "https://www.youtube.com/playlist?list=PL..." -a --audio-format flac
-
-# Choose custom MP3 bitrate (e.g. 256k or 192k)
-vdown "https://www.youtube.com/watch?v=..." -a -aq 256
-```
-
-### 4. Choose Video Resolution (e.g. 4K, 1080p, or 720p)
-```bash
-vdown "https://www.youtube.com/watch?v=..." -q 1080p
-```
-
-### 5. TikTok (No Watermark & Photo Slideshows)
-```bash
-vdown "https://vt.tiktok.com/ZSqF9Tr6a/"
-
-# Extract TikTok soundtrack as lossless FLAC
-vdown "https://vt.tiktok.com/ZSqF9Tr6a/" -a --audio-format flac
-```
-
-### 6. Instagram & Facebook (With Browser Session)
-```bash
-vdown "https://www.instagram.com/reel/.../" --browser chromium
-vdown "https://www.facebook.com/reel/..." --browser chromium
-```
-
-### 7. Inspect Link Details & Available Formats
-```bash
-vdown "https://..." --info
-```
-
-### 8. Custom Output Directory & File Name
-```bash
-vdown "https://..." -o "video.mp4" -d ~/Downloads
-```
-
-### 9. Batch Download
-```bash
-vdown -b links.txt -d ~/Downloads
-```
-
----
-
-## CLI Options
-
-| Option | Description | Default |
-| :--- | :--- | :--- |
-| `url` | Video or playlist URL to download | None |
-| `-i`, `--interactive` | Launch interactive wizard | Disabled |
-| `--info` | Inspect media metadata and formats without downloading | Disabled |
-| `-q`, `--quality` | Video quality (`best`, `4k`, `1440p`, `1080p`, `720p`, `480p`, `worst`) | `best` |
-| `-f`, `--format-id` | Specific stream format code | Auto |
-| `-a`, `--audio-only` | Extract audio only | Disabled |
-| `--audio-format` | Audio format (`mp3`, `flac`, `m4a`, `wav`, `opus`, `aac`) | `mp3` |
-| `-aq`, `--audio-quality` | Audio bitrate in kbps (`320`, `256`, `192`, `128`, `0`) | `320` |
-| `--playlist` | Download full playlist if URL points to one | Auto |
-| `--no-playlist` | Download only the single video if URL has video and playlist | Disabled |
-| `--playlist-items` | Indices/range of playlist items to download (e.g. `1-5`, `1,3,5`) | All |
-| `--format` | Container format (`mp4`, `mkv`, `webm`) | `mp4` |
-| `-o`, `--output` | Custom destination filename | Auto |
-| `-d`, `--dir` | Output directory path | `downloads` |
-| `-b`, `--batch` | Text file containing list of URLs to download | None |
-| `--gui` | Launch modern graphical desktop interface | Disabled |
-| `--browser` | Extract cookies from browser (`auto`, `firefox`, `chrome`, `brave`, `edge`) | Auto-retry on bot check |
-| `--cookies` | Path to Netscape-format cookies file | None |
-| `--proxy` | HTTP/HTTPS/SOCKS5 proxy URL | None |
-| `--rate-limit` | Speed limit cap (e.g. `5M`, `500K`) | Unlimited |
-
----
-
-## Testing
-
-Run unit and integration tests:
+Run `vdown` by itself for the interactive wizard, or pass a URL and options directly. On Windows, use `.\vdown.bat` with the same arguments if you installed using the script.
 
 ```bash
-.venv/bin/python -m unittest discover tests
+# Inspect a link and list its formats
+vdown "https://example.org/media.mp4" --info
+
+# Choose a video quality and destination folder
+vdown "https://example.org/media.mp4" -q 1080p -d ./downloads
+
+# Convert a source to FLAC with FFmpeg
+vdown "https://example.org/media.mp4" --audio-only --audio-format flac
+
+# Download items 1 through 5 from a supported playlist
+vdown "https://www.youtube.com/playlist?list=PLAYLIST_ID" --playlist-items 1-5
+
+# Download the URLs listed in a text file
+vdown --batch links.txt -d ./downloads
 ```
 
----
+Run `vdown --help` for the full list, including stream IDs, audio bitrate, browser session options, subtitles, and rate limiting.
 
-## Android App
+## How it works
 
-A companion native Android application for **vdown** is included in the [`android/`](file:///home/dularacharith/Documents/Git/vdown/android) directory, with a ready-to-install build at [`vdown.apk`](file:///home/dularacharith/Documents/Git/vdown/vdown.apk).
+```mermaid
+flowchart LR
+    Link["Pasted or shared media URL"]
+    Link --> Mobile["Native Android app"]
+    Link --> Desktop["Desktop app or CLI"]
+    Mobile --> Resolve["Android link resolvers"]
+    Resolve --> Transfer["Background transfer"]
+    Transfer --> Media["Android Downloads, History, and Library"]
+    Desktop --> Extract["Python extraction via yt-dlp or direct HTTP"]
+    Extract --> Convert["FFmpeg when merging or converting"]
+    Convert --> Files["Desktop output folder and library"]
+```
 
-### Android Features
-- **Modern Material 3 UI**: Clean dark / AMOLED theme with intuitive tab navigation (**Downloader**, **Active**, **Library**, **Settings**).
-- **Universal Downloader**: Downloads TikTok watermark-free videos & soundtrack, YouTube, Instagram reels, Facebook videos, Twitter/X, and direct streams.
-- **Audio Extraction**: Extracts audio directly to 320 kbps MP3, Lossless FLAC, or M4A.
-- **System Share Target**: Tap "Share" from YouTube, TikTok, Instagram, Twitter/X, or Chrome, and choose **vdown** to instantly parse the link.
-- **Clipboard Auto-Detection**: Detects copied media links on app open and offers one-tap inspection.
-- **Background Download Service**: Downloads continue in the background with real-time speed (MB/s), progress percentage, and ETA notification.
-- **MediaStore & Gallery Integration**: Saves directly to `Downloads/vdown` so videos and music immediately show up in your device's Gallery, VLC, and Music player.
-- **Built-in Media Player**: Play videos and audios directly inside the app, or share them to other apps.
+| Code | Role |
+| --- | --- |
+| [`android/`](android/) | Java and AndroidX app. Link inspection, background transfers, folder access, download history, and preview playback. |
+| [`simple_downloader/`](simple_downloader/) | Python download engine and command-line interface. |
+| [`simple_downloader/gui/`](simple_downloader/gui/) | PyQt6 desktop interface for inspection, downloads, and the local library. |
+| [`tests/`](tests/) | Python unit and integration tests. |
 
-### Installing the APK
-- **GitHub Release (Recommended)**: [Download Latest vdown.apk](https://github.com/dularacharith/vdown/releases/latest/download/vdown.apk)
-- **Repository Direct Download**: [`vdown.apk`](vdown.apk)
-- **Via ADB (USB debugging)**:
-  ```bash
-  adb install -r vdown.apk
-  ```
+The Android and Python apps use different media pipelines. The desktop app and CLI offer FFmpeg conversion. Android saves the stream supplied by its resolver, and support varies by site and source.
 
-### Building from Source
+## Build and test
+
+**Android.** Install JDK 17 and Android SDK Platform 34. From the repository root, run:
+
 ```bash
 cd android
-chmod +x gradlew
-./gradlew assembleRelease
-# Output APK will be at android/app/build/outputs/apk/release/app-release.apk
+bash ./gradlew assembleRelease lintRelease
 ```
+
+On Windows with Java on `PATH`, run the same Gradle wrapper from `android/`:
+
+```powershell
+java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain assembleRelease lintRelease
+```
+
+The APK is written to `android/app/build/outputs/apk/release/app-release.apk`.
+
+**Python.** With the project dependencies installed, run `python -m unittest discover -s tests`.
+
+Report problems in [GitHub Issues](https://github.com/dularacharith/vdown/issues). Include your platform, app version, and a link or steps that reproduce the issue.

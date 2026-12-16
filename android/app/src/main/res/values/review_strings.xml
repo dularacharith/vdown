@@ -1,0 +1,24 @@
+<resources>
+    <string name="choose_save_folder">Choose folder</string>
+    <string name="use_default_folder">Use Downloads/vdown</string>
+    <string name="folder_unavailable">vdown couldn’t access that folder. Choose a writable folder and try again.</string>
+    <string name="download_storage_permission">Allow storage access or choose a folder in Settings.</string>
+    <string name="download_error_detail">Download failed. %1$s</string>
+    <string name="download_error_unknown">Check the connection and save location, then try again.</string>
+    <string name="downloads_active_tab">Active</string>
+    <string name="downloads_history_tab">History</string>
+    <string name="empty_download_history">Completed downloads appear here</string>
+    <string name="show_in_library">Show %1$s in Library</string>
+    <string name="preview_title">Preview</string>
+    <string name="open_full_player">Open in player</string>
+    <string name="choose_player">Choose a player</string>
+    <string name="no_media_player">No compatible player is installed.</string>
+    <string name="media_unavailable">This media file is unavailable.</string>
+    <string name="preview_failed">This file couldn’t be previewed here.</string>
+    <string name="preview_pause">Pause</string>
+    <string name="preview_close">Close preview</string>
+    <string name="preview_seek">Playback position</string>
+    <string name="preview_time">%1$s / %2$s</string>
+    <string name="preview_loading">Loading preview…</string>
+    <string name="tab_loading_library">Loading library…</string>
+</resources>

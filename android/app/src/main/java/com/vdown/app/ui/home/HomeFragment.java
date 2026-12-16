@@ -1,311 +1,285 @@
 package com.vdown.app.ui.home;
 
-import android.content.ClipData;
-import android.content.ClipboardManager;
-import android.content.Context;
-import android.content.SharedPreferences;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
-import android.widget.EditText;
-import android.widget.ImageButton;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
-import android.widget.TextView;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.Toast;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.ViewModelProvider;
+import androidx.core.content.ContextCompat;
 import com.bumptech.glide.Glide;
-import com.google.android.material.button.MaterialButton;
-import com.google.android.material.button.MaterialButtonToggleGroup;
-import com.google.android.material.card.MaterialCardView;
-import com.google.android.material.chip.Chip;
-import com.google.android.material.chip.ChipGroup;
 import com.vdown.app.R;
 import com.vdown.app.data.DownloadItem;
 import com.vdown.app.data.MediaFormat;
 import com.vdown.app.data.MediaInfo;
-import com.vdown.app.engine.ExtractionEngine;
+import com.vdown.app.databinding.FragmentHomeBinding;
 import com.vdown.app.service.DownloadManager;
 import com.vdown.app.ui.MainActivity;
+import com.vdown.app.ui.settings.DownloadDefaults;
 import com.vdown.app.utils.FormatUtils;
+import com.vdown.app.utils.DownloadStorage;
 import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 public class HomeFragment extends Fragment {
+    private static final String REQUEST = "inspection_url";
+    private static final String DRAFT = "draft_text";
+    private static final String VIDEO_DEFAULT = "applied_video_default";
+    private static final String AUDIO_DEFAULT = "applied_audio_default";
+    private static final String VIDEO_CHIP = "video_chip";
+    private static final String AUDIO_CHIP = "audio_chip";
+    private static final String TYPE = "media_type";
+    private static final String ERROR = "inspection_error";
+    private static final int[] VIDEO_CHIPS = {R.id.chip_v_best, R.id.chip_v_1080, R.id.chip_v_720, R.id.chip_v_480};
+    private static final int[] AUDIO_CHIPS = {R.id.chip_a_mp3_320, R.id.chip_a_mp3_256,
+            R.id.chip_a_mp3_192, R.id.chip_a_flac, R.id.chip_a_m4a};
 
-    private static final String PREFS_NAME = "vdown_prefs";
-
-    private EditText etUrl;
-    private ImageButton btnPasteUrl, btnClearUrl, btnInspect;
-    private MaterialButton btnDownloadMedia, btnClipboardUse;
-    private MaterialCardView cardClipboardBanner, cardMediaInfo;
-    private TextView tvClipboardText, tvMediaTitle, tvMediaAuthor, tvDuration, tvPlatformBadge;
-    private ImageView ivThumbnail;
-    private LinearLayout layoutLoading;
-    private MaterialButtonToggleGroup toggleType;
-    private View scrollVideoQualities, scrollAudioQualities;
-    private ChipGroup chipGroupVideo, chipGroupAudio;
-
-    private final ExtractionEngine extractionEngine = new ExtractionEngine();
-    private final ExecutorService executor = Executors.newSingleThreadExecutor();
-    private final Handler mainHandler = new Handler(Looper.getMainLooper());
-
-    private MediaInfo currentMediaInfo;
+    private FragmentHomeBinding binding;
+    private HomeMediaState mediaState;
+    private TextWatcher draftWatcher;
+    private final androidx.activity.result.ActivityResultLauncher<String> legacyStorage =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+                if (granted && binding != null) startDownload();
+                else if (!granted && isAdded()) {
+                    Toast.makeText(requireContext(), R.string.download_storage_permission, Toast.LENGTH_LONG).show();
+                }
+            });
+    private String pendingUrl;
     private String detectedClipboardUrl;
-    private String pendingUrl = null;
+    private Future<?> inspection;
+    private int generation;
+    private int appliedVideoDefault = -1;
+    private int appliedAudioDefault = -1;
+    private boolean viewRestored;
+    private boolean updatingInput;
 
-    @Nullable
     @Override
-    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
-        return inflater.inflate(R.layout.fragment_home, container, false);
+    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, Bundle state) {
+        binding = FragmentHomeBinding.inflate(inflater, container, false);
+        return binding.getRoot();
     }
 
     @Override
-    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
-        super.onViewCreated(view, savedInstanceState);
+    public void onViewCreated(@NonNull View view, @Nullable Bundle state) {
+        mediaState = new ViewModelProvider(this).get(HomeMediaState.class);
+        binding.btnPasteUrl.setOnClickListener(v -> {
+            String text = LinkInspection.clipboardText(requireContext());
+            if (text.isEmpty()) {
+                Toast.makeText(requireContext(), R.string.clipboard_empty, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            String url = LinkInspection.findUrl(text);
+            binding.etUrl.setText(url == null ? text : url);
+            binding.etUrl.setSelection(binding.etUrl.length());
+            binding.cardClipboardBanner.setVisibility(View.GONE);
+        });
+        binding.btnClearUrl.setOnClickListener(v -> binding.etUrl.setText(""));
+        draftWatcher = new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                if (binding == null) return;
+                binding.btnClearUrl.setVisibility(s.length() == 0 ? View.GONE : View.VISIBLE);
+                if (viewRestored && !updatingInput) {
+                    cancelInspection();
+                    pendingUrl = null;
+                    mediaState.result = null;
+                    binding.cardMediaInfo.setVisibility(View.GONE);
+                    binding.inspectionError.setVisibility(View.GONE);
+                    setLoading(false);
+                }
+            }
+            @Override public void afterTextChanged(Editable s) {}
+        };
+        binding.etUrl.addTextChangedListener(draftWatcher);
+        binding.etUrl.setOnEditorActionListener((v, action, event) -> {
+            if (action != EditorInfo.IME_ACTION_GO && action != EditorInfo.IME_ACTION_DONE) return false;
+            submitInput();
+            return true;
+        });
+        binding.btnInspect.setOnClickListener(v -> submitInput());
+        binding.btnClipboardUse.setOnClickListener(v -> setUrlAndInspect(detectedClipboardUrl));
+        binding.toggleType.addOnButtonCheckedListener((group, checked, active) -> {
+            if (active) showType(checked);
+        });
+        binding.btnDownloadMedia.setOnClickListener(v -> startDownload());
+    }
 
-        etUrl = view.findViewById(R.id.et_url);
-        btnPasteUrl = view.findViewById(R.id.btn_paste_url);
-        btnClearUrl = view.findViewById(R.id.btn_clear_url);
-        btnInspect = view.findViewById(R.id.btn_inspect);
-        btnDownloadMedia = view.findViewById(R.id.btn_download_media);
-        btnClipboardUse = view.findViewById(R.id.btn_clipboard_use);
-
-        cardClipboardBanner = view.findViewById(R.id.card_clipboard_banner);
-        tvClipboardText = view.findViewById(R.id.tv_clipboard_text);
-
-        cardMediaInfo = view.findViewById(R.id.card_media_info);
-        tvMediaTitle = view.findViewById(R.id.tv_media_title);
-        tvMediaAuthor = view.findViewById(R.id.tv_media_author);
-        tvDuration = view.findViewById(R.id.tv_duration);
-        tvPlatformBadge = view.findViewById(R.id.tv_platform_badge);
-        ivThumbnail = view.findViewById(R.id.iv_thumbnail);
-
-        layoutLoading = view.findViewById(R.id.layout_loading);
-        toggleType = view.findViewById(R.id.toggle_type);
-        scrollVideoQualities = view.findViewById(R.id.scroll_video_qualities);
-        scrollAudioQualities = view.findViewById(R.id.scroll_audio_qualities);
-        chipGroupVideo = view.findViewById(R.id.chip_group_video);
-        chipGroupAudio = view.findViewById(R.id.chip_group_audio);
-
-        applyDefaultPresetChips();
-        setupListeners(view);
+    @Override
+    public void onViewStateRestored(@Nullable Bundle state) {
+        super.onViewStateRestored(state);
+        viewRestored = true;
+        if (state != null) {
+            updatingInput = true;
+            String draft = state.getString(DRAFT, "");
+            binding.etUrl.setText(draft);
+            binding.etUrl.setSelection(draft.length());
+            updatingInput = false;
+            appliedVideoDefault = state.getInt(VIDEO_DEFAULT, -1);
+            appliedAudioDefault = state.getInt(AUDIO_DEFAULT, -1);
+            binding.chipGroupVideo.check(state.getInt(VIDEO_CHIP, R.id.chip_v_best));
+            binding.chipGroupAudio.check(state.getInt(AUDIO_CHIP, R.id.chip_a_mp3_320));
+            binding.toggleType.check(state.getInt(TYPE, R.id.btn_toggle_video));
+            showType(binding.toggleType.getCheckedButtonId());
+            binding.inspectionError.setVisibility(state.getBoolean(ERROR) ? View.VISIBLE : View.GONE);
+            if (pendingUrl == null && mediaState.result == null) pendingUrl = state.getString(REQUEST);
+        }
+        applyDefaults(false);
         if (pendingUrl != null) {
-            String urlToInspect = pendingUrl;
-            pendingUrl = null;
-            etUrl.setText(urlToInspect);
-            inspectUrl(urlToInspect);
-        } else {
-            checkClipboard();
+            if (pendingUrl.contentEquals(binding.etUrl.getText())) requestInspection(pendingUrl);
+            else inspect(pendingUrl);
+        } else if (mediaState.result != null) {
+            displayMedia(mediaState.result);
+        } else if (binding.etUrl.length() == 0 && state == null) {
+            detectedClipboardUrl = LinkInspection.findUrl(LinkInspection.clipboardText(requireContext()));
+            if (detectedClipboardUrl != null) binding.cardClipboardBanner.setVisibility(View.VISIBLE);
         }
     }
 
-    private void applyDefaultPresetChips() {
-        try {
-            SharedPreferences prefs = requireContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-            int qIndex = prefs.getInt("default_video_quality_idx", 0);
-            int[] vIds = {R.id.chip_v_best, R.id.chip_v_1080, R.id.chip_v_720, R.id.chip_v_480};
-            if (qIndex >= 0 && qIndex < vIds.length) {
-                chipGroupVideo.check(vIds[qIndex]);
-            }
-            int aIndex = prefs.getInt("default_audio_format_idx", 0);
-            int[] aIds = {R.id.chip_a_mp3_320, R.id.chip_a_mp3_256, R.id.chip_a_mp3_192, R.id.chip_a_flac, R.id.chip_a_m4a};
-            if (aIndex >= 0 && aIndex < aIds.length) {
-                chipGroupAudio.check(aIds[aIndex]);
-            }
-        } catch (Exception ignored) {}
+    @Override public void onResume() {
+        super.onResume();
+        applyDefaults(false);
     }
 
-    private void setupListeners(View root) {
-        btnPasteUrl.setOnClickListener(v -> pasteFromClipboard());
-
-        btnClearUrl.setOnClickListener(v -> {
-            etUrl.setText("");
-            cardMediaInfo.setVisibility(View.GONE);
-            currentMediaInfo = null;
-        });
-
-        etUrl.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {
-                boolean hasText = s != null && s.length() > 0;
-                btnClearUrl.setVisibility(hasText ? View.VISIBLE : View.GONE);
-            }
-
-            @Override
-            public void afterTextChanged(Editable s) {}
-        });
-
-        etUrl.setOnEditorActionListener((v, actionId, event) -> {
-            if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) {
-                triggerInspectFromInput();
-                return true;
-            }
-            return false;
-        });
-
-        btnInspect.setOnClickListener(v -> triggerInspectFromInput());
-
-        btnClipboardUse.setOnClickListener(v -> {
-            if (detectedClipboardUrl != null) {
-                etUrl.setText(detectedClipboardUrl);
-                cardClipboardBanner.setVisibility(View.GONE);
-                inspectUrl(detectedClipboardUrl);
-            }
-        });
-
-        toggleType.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
-            if (!isChecked) return;
-            if (checkedId == R.id.btn_toggle_video) {
-                scrollVideoQualities.setVisibility(View.VISIBLE);
-                scrollAudioQualities.setVisibility(View.GONE);
-            } else if (checkedId == R.id.btn_toggle_audio) {
-                scrollVideoQualities.setVisibility(View.GONE);
-                scrollAudioQualities.setVisibility(View.VISIBLE);
-            }
-        });
-
-        btnDownloadMedia.setOnClickListener(v -> startDownload());
-
-        View.OnClickListener platformClickListener = v -> {
-            if (v instanceof Chip) {
-                String platform = ((Chip) v).getText().toString();
-                Toast.makeText(requireContext(), "Paste your " + platform + " link above", Toast.LENGTH_SHORT).show();
-                etUrl.requestFocus();
-            }
-        };
-
-        View py = root.findViewById(R.id.chip_p_youtube);
-        View pt = root.findViewById(R.id.chip_p_tiktok);
-        View pi = root.findViewById(R.id.chip_p_instagram);
-        View pf = root.findViewById(R.id.chip_p_facebook);
-        View px = root.findViewById(R.id.chip_p_twitter);
-        View pd = root.findViewById(R.id.chip_p_direct);
-        if (py != null) py.setOnClickListener(platformClickListener);
-        if (pt != null) pt.setOnClickListener(platformClickListener);
-        if (pi != null) pi.setOnClickListener(platformClickListener);
-        if (pf != null) pf.setOnClickListener(platformClickListener);
-        if (px != null) px.setOnClickListener(platformClickListener);
-        if (pd != null) pd.setOnClickListener(platformClickListener);
+    @Override public void onSaveInstanceState(@NonNull Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putString(REQUEST, pendingUrl != null ? pendingUrl
+                : mediaState == null || mediaState.result == null ? null : mediaState.result.getUrl());
+        state.putInt(VIDEO_DEFAULT, appliedVideoDefault);
+        state.putInt(AUDIO_DEFAULT, appliedAudioDefault);
+        if (binding != null) {
+            state.putString(DRAFT, binding.etUrl.getText().toString());
+            state.putInt(VIDEO_CHIP, binding.chipGroupVideo.getCheckedChipId());
+            state.putInt(AUDIO_CHIP, binding.chipGroupAudio.getCheckedChipId());
+            state.putInt(TYPE, binding.toggleType.getCheckedButtonId());
+            state.putBoolean(ERROR, binding.inspectionError.getVisibility() == View.VISIBLE);
+        }
     }
 
-    private void triggerInspectFromInput() {
-        String url = etUrl.getText() != null ? etUrl.getText().toString().trim() : "";
-        if (url.isEmpty()) {
-            Toast.makeText(requireContext(), R.string.error_empty_url, Toast.LENGTH_SHORT).show();
+    @Override public void onDestroyView() {
+        cancelInspection();
+        viewRestored = false;
+        binding.etUrl.removeTextChangedListener(draftWatcher);
+        draftWatcher = null;
+        binding = null;
+        super.onDestroyView();
+    }
+
+    private void applyDefaults(boolean reset) {
+        int video = DownloadDefaults.VIDEO.selected(requireContext());
+        int audio = DownloadDefaults.AUDIO.selected(requireContext());
+        if (reset || appliedVideoDefault != video) binding.chipGroupVideo.check(VIDEO_CHIPS[video]);
+        if (reset || appliedAudioDefault != audio) binding.chipGroupAudio.check(AUDIO_CHIPS[audio]);
+        appliedVideoDefault = video;
+        appliedAudioDefault = audio;
+    }
+
+    private void submitInput() {
+        String url = binding.etUrl.getText().toString().trim();
+        if (!LinkInspection.isValid(url)) {
+            binding.etUrl.setError(getString(R.string.error_empty_url));
             return;
         }
-        inspectUrl(url);
+        inspect(url);
     }
 
     public void setUrlAndInspect(String url) {
-        if (url == null || url.trim().isEmpty()) return;
-        String clean = url.trim();
-        this.pendingUrl = clean;
-        if (etUrl != null) {
+        if (url == null || !LinkInspection.isValid(url)) return;
+        pendingUrl = url;
+        if (viewRestored) inspect(url);
+    }
+
+    public void showInspectedLink(String url, MediaInfo media) {
+        if (media == null || !viewRestored) return;
+        prepareResult(url);
+        displayMedia(media);
+    }
+
+    private void inspect(String url) {
+        prepareResult(url);
+        requestInspection(url);
+    }
+
+    private void requestInspection(String url) {
+        pendingUrl = url;
+        setLoading(true);
+        int request = generation;
+        inspection = LinkInspection.run(url, media -> {
+            if (binding == null || request != generation) return;
+            inspection = null;
             pendingUrl = null;
-            etUrl.setText(clean);
-            inspectUrl(clean);
-        }
-    }
-
-    private void pasteFromClipboard() {
-        ClipboardManager cm = (ClipboardManager) requireContext().getSystemService(Context.CLIPBOARD_SERVICE);
-        if (cm != null && cm.hasPrimaryClip()) {
-            ClipData clip = cm.getPrimaryClip();
-            if (clip != null && clip.getItemCount() > 0) {
-                CharSequence text = clip.getItemAt(0).getText();
-                if (text != null) {
-                    etUrl.setText(text.toString().trim());
-                    Toast.makeText(requireContext(), "Link pasted", Toast.LENGTH_SHORT).show();
-                }
-            }
-        }
-    }
-
-    private void checkClipboard() {
-        try {
-            ClipboardManager cm = (ClipboardManager) requireContext().getSystemService(Context.CLIPBOARD_SERVICE);
-            if (cm != null && cm.hasPrimaryClip()) {
-                ClipData clip = cm.getPrimaryClip();
-                if (clip != null && clip.getItemCount() > 0) {
-                    CharSequence text = clip.getItemAt(0).getText();
-                    if (text != null) {
-                        String s = text.toString().trim();
-                        if (s.startsWith("http://") || s.startsWith("https://")) {
-                            detectedClipboardUrl = s;
-                            tvClipboardText.setText("Detected: " + s);
-                            cardClipboardBanner.setVisibility(View.VISIBLE);
-                        }
-                    }
-                }
-            }
-        } catch (Exception ignored) {}
-    }
-
-    private void inspectUrl(String url) {
-        layoutLoading.setVisibility(View.VISIBLE);
-        cardMediaInfo.setVisibility(View.GONE);
-        btnInspect.setEnabled(false);
-
-        executor.submit(() -> {
-            try {
-                MediaInfo info = extractionEngine.extract(url);
-                mainHandler.post(() -> onExtractionSuccess(info));
-            } catch (Exception e) {
-                mainHandler.post(() -> onExtractionError(e.getMessage()));
-            }
+            setLoading(false);
+            if (media == null) binding.inspectionError.setVisibility(View.VISIBLE);
+            else displayMedia(media);
         });
     }
 
-    private void onExtractionSuccess(MediaInfo info) {
-        layoutLoading.setVisibility(View.GONE);
-        btnInspect.setEnabled(true);
-        currentMediaInfo = info;
-
-        cardMediaInfo.setVisibility(View.VISIBLE);
-        tvMediaTitle.setText(info.getTitle());
-        tvMediaAuthor.setText(info.getAuthor());
-        tvPlatformBadge.setText(info.getPlatform());
-
-        if (info.getDurationSeconds() > 0) {
-            tvDuration.setVisibility(View.VISIBLE);
-            tvDuration.setText(FormatUtils.formatDuration(info.getDurationSeconds()));
-        } else {
-            tvDuration.setVisibility(View.GONE);
-        }
-
-        if (info.getThumbnailUrl() != null && !info.getThumbnailUrl().isEmpty()) {
-            Glide.with(this)
-                    .load(info.getThumbnailUrl())
-                    .placeholder(R.drawable.ic_video)
-                    .centerCrop()
-                    .into(ivThumbnail);
-        } else {
-            ivThumbnail.setImageResource(R.drawable.ic_video);
-        }
+    private void prepareResult(String url) {
+        cancelInspection();
+        pendingUrl = null;
+        mediaState.result = null;
+        updatingInput = true;
+        binding.etUrl.setText(url);
+        binding.etUrl.setSelection(binding.etUrl.length());
+        updatingInput = false;
+        binding.etUrl.setError(null);
+        requireContext().getSystemService(InputMethodManager.class)
+                .hideSoftInputFromWindow(binding.etUrl.getWindowToken(), 0);
+        binding.etUrl.clearFocus();
+        binding.cardClipboardBanner.setVisibility(View.GONE);
+        binding.cardMediaInfo.setVisibility(View.GONE);
+        binding.inspectionError.setVisibility(View.GONE);
+        setLoading(false);
+        binding.btnToggleVideo.setEnabled(true);
+        binding.toggleType.check(R.id.btn_toggle_video);
+        applyDefaults(true);
     }
 
-    private void onExtractionError(String error) {
-        layoutLoading.setVisibility(View.GONE);
-        btnInspect.setEnabled(true);
-        Toast.makeText(requireContext(), "Extraction error: " + (error != null ? error : "Unknown"), Toast.LENGTH_LONG).show();
+    private void cancelInspection() {
+        generation++;
+        if (inspection != null) inspection.cancel(true);
+        inspection = null;
+    }
+
+    private void setLoading(boolean loading) {
+        binding.layoutLoading.setVisibility(loading ? View.VISIBLE : View.GONE);
+        binding.btnInspect.setEnabled(!loading);
+    }
+
+    private void showType(int id) {
+        boolean audio = id == R.id.btn_toggle_audio;
+        binding.scrollVideoQualities.setVisibility(audio ? View.GONE : View.VISIBLE);
+        binding.scrollAudioQualities.setVisibility(audio ? View.VISIBLE : View.GONE);
+    }
+
+    private void displayMedia(MediaInfo info) {
+        mediaState.result = info;
+        binding.tvMediaTitle.setText(info.getTitle());
+        binding.tvMediaDetails.setText(info.getPlatform() + " · " + info.getAuthor());
+        long duration = info.getDurationSeconds();
+        binding.tvDuration.setVisibility(duration > 0 ? View.VISIBLE : View.GONE);
+        if (duration > 0) binding.tvDuration.setText(FormatUtils.formatDuration(duration));
+        boolean videoAvailable = !info.getVideoFormats().isEmpty();
+        binding.btnToggleVideo.setEnabled(videoAvailable);
+        if (!videoAvailable) binding.toggleType.check(R.id.btn_toggle_audio);
+        int placeholder = videoAvailable ? R.drawable.ic_video : R.drawable.ic_audio;
+        Glide.with(this).load(info.getThumbnailUrl())
+                .placeholder(placeholder).fallback(placeholder).error(placeholder).centerCrop().into(binding.ivThumbnail);
+        binding.cardMediaInfo.setVisibility(View.VISIBLE);
     }
 
     private int getSelectedTargetHeight() {
-        int checkedId = chipGroupVideo.getCheckedChipId();
+        int checkedId = binding.chipGroupVideo.getCheckedChipId();
         if (checkedId == R.id.chip_v_1080) return 1080;
         if (checkedId == R.id.chip_v_720) return 720;
         if (checkedId == R.id.chip_v_480) return 480;
@@ -313,7 +287,7 @@ public class HomeFragment extends Fragment {
     }
 
     private String getSelectedVideoQualityLabel() {
-        int checkedId = chipGroupVideo.getCheckedChipId();
+        int checkedId = binding.chipGroupVideo.getCheckedChipId();
         if (checkedId == R.id.chip_v_1080) return "1080p HD";
         if (checkedId == R.id.chip_v_720) return "720p HD";
         if (checkedId == R.id.chip_v_480) return "480p SD";
@@ -321,7 +295,7 @@ public class HomeFragment extends Fragment {
     }
 
     private String[] getSelectedAudioSpec() {
-        int checkedId = chipGroupAudio.getCheckedChipId();
+        int checkedId = binding.chipGroupAudio.getCheckedChipId();
         if (checkedId == R.id.chip_a_mp3_256) return new String[]{"mp3", "MP3 256k"};
         if (checkedId == R.id.chip_a_mp3_192) return new String[]{"mp3", "MP3 192k"};
         if (checkedId == R.id.chip_a_flac) return new String[]{"flac", "FLAC Lossless"};
@@ -345,12 +319,19 @@ public class HomeFragment extends Fragment {
     }
 
     private void startDownload() {
+        MediaInfo currentMediaInfo = mediaState.result;
         if (currentMediaInfo == null) {
             Toast.makeText(requireContext(), "No media selected", Toast.LENGTH_SHORT).show();
             return;
         }
+        if (Build.VERSION.SDK_INT < 29 && DownloadStorage.selectedFolder(requireContext()) == null
+                && ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                    != PackageManager.PERMISSION_GRANTED) {
+            legacyStorage.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE);
+            return;
+        }
 
-        boolean isAudio = toggleType.getCheckedButtonId() == R.id.btn_toggle_audio;
+        boolean isAudio = binding.toggleType.getCheckedButtonId() == R.id.btn_toggle_audio;
         String downloadUrl = null;
         String extension = isAudio ? "mp3" : "mp4";
         String qualityLabel = isAudio ? "MP3 320k" : getSelectedVideoQualityLabel();
@@ -399,8 +380,6 @@ public class HomeFragment extends Fragment {
         item.setQualityLabel(qualityLabel);
 
         DownloadManager.getInstance(requireContext()).startDownload(item);
-
-        Toast.makeText(requireContext(), "Download started: " + item.getTitle(), Toast.LENGTH_SHORT).show();
 
         if (getActivity() instanceof MainActivity) {
             ((MainActivity) getActivity()).navigateToDownloads();

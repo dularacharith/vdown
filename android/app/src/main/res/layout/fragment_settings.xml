@@ -1,291 +1,92 @@
-<?xml version="1.0" encoding="utf-8"?>
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@color/transparent"
-    android:clipToPadding="false"
-    android:paddingHorizontal="18dp"
-    android:paddingTop="12dp"
-    android:paddingBottom="96dp">
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:letterSpacing="-0.02"
-            android:text="@string/settings_title"
-            android:textColor="@color/text_primary_dark"
-            android:textSize="24sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:layout_marginBottom="16dp"
-            android:text="@string/settings_subtitle"
-            android:textColor="@color/text_secondary_dark"
-            android:textSize="13sp" />
-
-        <!-- Audio Gain Normalization & Boost Glass Card -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            app:cardBackgroundColor="@color/surface_card_dark"
-            app:cardCornerRadius="20dp"
-            app:cardElevation="0dp"
-            app:strokeColor="@color/surface_card_dark_stroke"
-            app:strokeWidth="1dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:padding="16dp">
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Audio Gain &amp; Loudness Boost"
-                        android:textColor="@color/text_primary_dark"
-                        android:textSize="15sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="Elevates low-level TikTok audio streams by +7dB to match native loudness without clipping."
-                        android:textColor="@color/text_secondary_dark"
-                        android:textSize="12sp" />
-
+    android:id="@id/settings_scroll" android:layout_width="match_parent" android:layout_height="match_parent" android:clipToPadding="false"
+    android:paddingHorizontal="18dp" android:paddingTop="12dp" android:paddingBottom="12dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/app_name" android:layout_marginBottom="14dp" android:textColor="?attr/vdownAction"
+            android:textSize="29sp" android:textStyle="bold" android:letterSpacing="-0.035" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_title" android:accessibilityHeading="true" android:textAppearance="@style/TextAppearance.VDown.Heading" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_appearance" android:accessibilityHeading="true" android:layout_marginTop="12dp" android:layout_marginBottom="6dp"
+            android:textColor="?attr/vdownInk" android:textSize="19sp" android:textStyle="bold" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/bg_redesign_surface"
+            android:orientation="vertical">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/row_theme" android:clickable="true" android:focusable="true" android:foreground="?attr/selectableItemBackground"
+                android:gravity="center_vertical" android:minHeight="55dp" android:paddingHorizontal="14dp"
+                android:paddingVertical="7dp">
+                <ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_marginEnd="14dp" android:importantForAccessibility="no"
+                    android:src="@drawable/ic_palette" app:tint="?attr/vdownAction" />
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_theme_title" android:textColor="?attr/vdownInk" android:textSize="16sp" android:textStyle="bold" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/tv_theme_value"
+                        android:textColor="?attr/vdownMuted" android:textSize="14sp" />
                 </LinearLayout>
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="10dp"
-                    android:background="@drawable/bg_badge_pill"
-                    android:paddingHorizontal="10dp"
-                    android:paddingVertical="4dp"
-                    android:text="ENABLED"
-                    android:textColor="@color/success"
-                    android:textSize="10sp"
-                    android:textStyle="bold" />
+                <ImageView android:layout_width="20dp" android:layout_height="20dp" android:layout_marginStart="8dp"
+                    android:importantForAccessibility="no" android:src="@drawable/ic_chevron" app:tint="?attr/vdownAction" />
+            </LinearLayout>
+        </LinearLayout>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_defaults" android:accessibilityHeading="true" android:layout_marginTop="12dp" android:layout_marginBottom="6dp"
+            android:textColor="?attr/vdownInk" android:textSize="19sp" android:textStyle="bold" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/bg_redesign_surface"
+            android:orientation="vertical">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/row_default_quality" android:clickable="true" android:focusable="true" android:foreground="?attr/selectableItemBackground"
+                android:gravity="center_vertical" android:minHeight="55dp" android:paddingHorizontal="14dp"
+                android:paddingVertical="7dp">
+                <ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_marginEnd="14dp" android:importantForAccessibility="no"
+                    android:src="@drawable/ic_video" app:tint="?attr/vdownAction" />
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_default_quality_title" android:textColor="?attr/vdownInk" android:textSize="16sp" android:textStyle="bold" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/tv_default_quality_value"
+                        android:textColor="?attr/vdownMuted" android:textSize="14sp" />
+                </LinearLayout>
+                <ImageView android:layout_width="20dp" android:layout_height="20dp" android:layout_marginStart="8dp"
+                    android:importantForAccessibility="no" android:src="@drawable/ic_chevron" app:tint="?attr/vdownAction" />
+            </LinearLayout>
+            <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginHorizontal="12dp" android:background="?attr/vdownOutline" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/row_default_audio" android:clickable="true" android:focusable="true" android:foreground="?attr/selectableItemBackground"
+                android:gravity="center_vertical" android:minHeight="55dp" android:paddingHorizontal="14dp"
+                android:paddingVertical="7dp">
+                <ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_marginEnd="14dp" android:importantForAccessibility="no"
+                    android:src="@drawable/ic_audio" app:tint="?attr/vdownAction" />
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_default_audio_title" android:textColor="?attr/vdownInk" android:textSize="16sp" android:textStyle="bold" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/tv_default_audio_value"
+                        android:textColor="?attr/vdownMuted" android:textSize="14sp" />
+                </LinearLayout>
+                <ImageView android:layout_width="20dp" android:layout_height="20dp" android:layout_marginStart="8dp"
+                    android:importantForAccessibility="no" android:src="@drawable/ic_chevron" app:tint="?attr/vdownAction" />
+            </LinearLayout>
+            <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginHorizontal="12dp" android:background="?attr/vdownOutline" />
+            <LinearLayout android:id="@+id/row_storage" android:clickable="true" android:focusable="true" android:foreground="?attr/selectableItemBackground" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:gravity="center_vertical" android:minHeight="55dp" android:paddingHorizontal="14dp"
+                android:paddingVertical="7dp">
+                <ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_marginEnd="14dp" android:importantForAccessibility="no"
+                    android:src="@drawable/ic_nav_library" app:tint="?attr/vdownAction" />
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_download_dir_title" android:textColor="?attr/vdownInk" android:textSize="16sp" android:textStyle="bold" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/tv_storage_path"
+                        android:textColor="?attr/vdownMuted" android:textSize="14sp" />
+                </LinearLayout>
+                <ImageView android:layout_width="20dp" android:layout_height="20dp" android:layout_marginStart="8dp"
+                    android:importantForAccessibility="no" android:src="@drawable/ic_chevron" app:tint="?attr/vdownAction" />
 
             </LinearLayout>
-
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- Storage Directory Glass Card -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            app:cardBackgroundColor="@color/surface_card_dark"
-            app:cardCornerRadius="20dp"
-            app:cardElevation="0dp"
-            app:strokeColor="@color/surface_card_dark_stroke"
-            app:strokeWidth="1dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/settings_download_dir_title"
-                    android:textColor="@color/text_primary_dark"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tv_storage_path"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="@string/settings_download_dir_summary"
-                    android:textColor="@color/text_secondary_dark"
-                    android:textSize="13sp" />
-
-            </LinearLayout>
-
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- Interactive Default Presets Glass Card -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            app:cardBackgroundColor="@color/surface_card_dark"
-            app:cardCornerRadius="20dp"
-            app:cardElevation="0dp"
-            app:strokeColor="@color/surface_card_dark_stroke"
-            app:strokeWidth="1dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <LinearLayout
-                    android:id="@+id/row_default_quality"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:background="?attr/selectableItemBackground"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingVertical="4dp">
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/settings_default_quality_title"
-                            android:textColor="@color/text_primary_dark"
-                            android:textSize="15sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/tv_default_quality_value"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="3dp"
-                            android:text="Best Available (4K)"
-                            android:textColor="@color/primary_light"
-                            android:textSize="13sp" />
-
-                    </LinearLayout>
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:background="@drawable/bg_badge_pill"
-                        android:paddingHorizontal="10dp"
-                        android:paddingVertical="4dp"
-                        android:text="Change"
-                        android:textColor="@color/text_secondary_dark"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-
-                </LinearLayout>
-
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:layout_marginVertical="12dp"
-                    android:background="@color/divider_dark" />
-
-                <LinearLayout
-                    android:id="@+id/row_default_audio"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:background="?attr/selectableItemBackground"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingVertical="4dp">
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/settings_default_audio_title"
-                            android:textColor="@color/text_primary_dark"
-                            android:textSize="15sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/tv_default_audio_value"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="3dp"
-                            android:text="MP3 (320 kbps)"
-                            android:textColor="@color/primary_light"
-                            android:textSize="13sp" />
-
-                    </LinearLayout>
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:background="@drawable/bg_badge_pill"
-                        android:paddingHorizontal="10dp"
-                        android:paddingVertical="4dp"
-                        android:text="Change"
-                        android:textColor="@color/text_secondary_dark"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-
+        </LinearLayout>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings_about" android:accessibilityHeading="true" android:layout_marginTop="12dp" android:layout_marginBottom="6dp"
+            android:textColor="?attr/vdownInk" android:textSize="19sp" android:textStyle="bold" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/bg_redesign_surface"
+            android:orientation="vertical">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:gravity="center_vertical" android:minHeight="55dp" android:paddingHorizontal="14dp"
+                android:paddingVertical="7dp">
+                <ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_marginEnd="14dp" android:importantForAccessibility="no"
+                    android:src="@drawable/ic_info_outline" app:tint="?attr/vdownAction" />
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/app_name" android:textColor="?attr/vdownInk" android:textSize="16sp" android:textStyle="bold" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/tv_version"
+                        android:textColor="?attr/vdownMuted" android:textSize="14sp" />
                 </LinearLayout>
 
             </LinearLayout>
-
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- About Glass Card -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            app:cardBackgroundColor="@color/surface_card_dark"
-            app:cardCornerRadius="20dp"
-            app:cardElevation="0dp"
-            app:strokeColor="@color/surface_card_dark_stroke"
-            app:strokeWidth="1dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/settings_about_title"
-                    android:textColor="@color/text_primary_dark"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:text="@string/settings_about_desc"
-                    android:textColor="@color/text_secondary_dark"
-                    android:textSize="13sp" />
-
-            </LinearLayout>
-
-        </com.google.android.material.card.MaterialCardView>
-
+        </LinearLayout>
     </LinearLayout>
-
 </androidx.core.widget.NestedScrollView>

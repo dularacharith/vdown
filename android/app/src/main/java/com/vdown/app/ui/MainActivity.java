@@ -1,46 +1,111 @@
 package com.vdown.app.ui;
 
 import android.Manifest;
+import android.animation.ValueAnimator;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
 import android.os.Build;
 import android.os.Bundle;
-import androidx.annotation.NonNull;
+import android.view.View;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.ImageButton;
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
-import com.google.android.material.bottomnavigation.BottomNavigationView;
+import androidx.fragment.app.FragmentManager;
+import androidx.fragment.app.FragmentTransaction;
+import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.ViewModelProvider;
 import com.vdown.app.R;
 import com.vdown.app.ui.downloads.DownloadsFragment;
 import com.vdown.app.ui.home.HomeFragment;
+import com.vdown.app.ui.home.AddLinkSheet;
+import com.vdown.app.ui.home.LinkInspection;
+import com.vdown.app.ui.home.HomeMediaState;
 import com.vdown.app.ui.library.LibraryFragment;
+import com.vdown.app.ui.library.MediaLibraryModel;
 import com.vdown.app.ui.settings.SettingsFragment;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 public class MainActivity extends AppCompatActivity {
+    private static final int HOME = 0;
+    private static final int DOWNLOADS = 1;
+    private static final int LIBRARY = 2;
+    private static final String TAB = "destination";
 
-    private BottomNavigationView bottomNav;
-    private final HomeFragment homeFragment = new HomeFragment();
-    private final DownloadsFragment downloadsFragment = new DownloadsFragment();
-    private final LibraryFragment libraryFragment = new LibraryFragment();
-    private final SettingsFragment settingsFragment = new SettingsFragment();
+    private NavigationDock dock;
+    private int selected = -1;
+    private ThemeReveal themeReveal;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        AppTheme theme = AppTheme.current(this);
+        setTheme(theme.style);
         super.onCreate(savedInstanceState);
+        WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView())
+                .setAppearanceLightNavigationBars(theme != AppTheme.AMOLED);
         setContentView(R.layout.activity_main);
 
-        bottomNav = findViewById(R.id.bottom_navigation);
-        setupBottomNav();
-        checkPermissions();
+        dock = findViewById(R.id.bottom_navigation);
+        dock.setOnDestinationSelected(index -> showTab(index, true));
+        ImageButton add = findViewById(R.id.add_link);
+        int dockColor = RedesignUi.color(add, R.attr.vdownDock);
+        int accent = RedesignUi.color(add, R.attr.vdownSelection);
+        add.setBackground(RedesignUi.ripple(add, dockColor, accent, 26));
+        add.setImageTintList(ColorStateList.valueOf(accent));
+        add.setOnClickListener(view -> {
+            if (getSupportFragmentManager().findFragmentByTag(AddLinkSheet.TAG) == null) {
+                new AddLinkSheet().showNow(getSupportFragmentManager(), AddLinkSheet.TAG);
+            }
+        });
 
+        View shell = findViewById(R.id.main_shell);
+        ViewModelProvider models = new ViewModelProvider(this);
+        themeReveal = models.get(ThemeReveal.class);
+        models.get(MediaLibraryModel.class).refresh();
+        View row = findViewById(R.id.dock_row);
+        ViewCompat.setOnApplyWindowInsetsListener(shell, (view, insets) -> {
+            row.setVisibility(insets.isVisible(WindowInsetsCompat.Type.ime()) ? View.GONE : View.VISIBLE);
+            return insets;
+        });
+
+        showTab(savedInstanceState == null ? HOME : savedInstanceState.getInt(TAB, HOME), false);
+        getSupportFragmentManager().setFragmentResultListener(AddLinkSheet.TAG, this, (key, result) -> shell.post(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            hideKeyboard();
+            HomeFragment home = (HomeFragment) showTab(HOME, true);
+            String url = result.getString(AddLinkSheet.URL);
+            var media = models.get(HomeMediaState.class).takeShortcutResult();
+            if (media != null) home.showInspectedLink(url, media);
+            else home.setUrlAndInspect(url);
+        }));
+        themeReveal.reveal(shell);
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() {
+                if (selected != HOME) {
+                    showTab(HOME, true);
+                } else {
+                    setEnabled(false);
+                    getOnBackPressedDispatcher().onBackPressed();
+                    setEnabled(true);
+                }
+            }
+        });
         if (savedInstanceState == null) {
-            loadFragment(homeFragment);
+            checkPermissions();
+            handleIncomingIntent(getIntent());
         }
+    }
 
-        handleIncomingIntent(getIntent());
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
+        state.putInt(TAB, selected);
+        super.onSaveInstanceState(state);
     }
 
     @Override
@@ -50,86 +115,102 @@ public class MainActivity extends AppCompatActivity {
         handleIncomingIntent(intent);
     }
 
-    private void setupBottomNav() {
-        bottomNav.setOnItemSelectedListener(item -> {
-            int itemId = item.getItemId();
-            if (itemId == R.id.nav_home) {
-                loadFragment(homeFragment);
-                return true;
-            } else if (itemId == R.id.nav_downloads) {
-                loadFragment(downloadsFragment);
-                return true;
-            } else if (itemId == R.id.nav_library) {
-                loadFragment(libraryFragment);
-                return true;
-            } else if (itemId == R.id.nav_settings) {
-                loadFragment(settingsFragment);
-                return true;
+    private Fragment showTab(int index, boolean animate) {
+        FragmentManager manager = getSupportFragmentManager();
+        Fragment target = manager.findFragmentByTag(tag(index));
+        if (selected == index && target != null) return target;
+
+        Fragment outgoing = manager.findFragmentByTag(tag(selected));
+        if (outgoing != null && outgoing.getView() != null) {
+            outgoing.requireView().animate().cancel();
+            outgoing.requireView().setAlpha(1f);
+        }
+        if (selected >= 0) hideKeyboard();
+        dock.select(index, animate);
+
+        FragmentTransaction transaction = manager.beginTransaction().setReorderingAllowed(true);
+        for (int i = 0; i < 4; i++) {
+            Fragment other = manager.findFragmentByTag(tag(i));
+            if (other != null && i != index) {
+                transaction.hide(other).setMaxLifecycle(other, Lifecycle.State.STARTED);
             }
-            return false;
-        });
+        }
+        if (target == null) {
+            target = switch (index) {
+                case DOWNLOADS -> new DownloadsFragment();
+                case LIBRARY -> new LibraryFragment();
+                case 3 -> new SettingsFragment();
+                default -> new HomeFragment();
+            };
+            transaction.add(R.id.fragment_container, target, tag(index));
+        }
+        transaction.show(target).setMaxLifecycle(target, Lifecycle.State.RESUMED).commitNow();
+        selected = index;
+        if (animate && ValueAnimator.areAnimatorsEnabled() && target.getView() != null) {
+            View incoming = target.requireView();
+            incoming.setAlpha(0f);
+            incoming.animate().alpha(1f).setDuration(135).start();
+        }
+        return target;
     }
 
-    private void loadFragment(Fragment fragment) {
-        getSupportFragmentManager()
-                .beginTransaction()
-                .replace(R.id.fragment_container, fragment)
-                .commit();
+    private static String tag(int index) {
+        return "tab:" + index;
     }
 
     public void navigateToDownloads() {
-        bottomNav.setSelectedItemId(R.id.nav_downloads);
+        ((DownloadsFragment) showTab(DOWNLOADS, true)).showActive();
+    }
+
+    public void navigateToLibrary(String location) {
+        LibraryFragment library = (LibraryFragment) showTab(LIBRARY, true);
+        library.reveal(location);
+    }
+
+    public void changeTheme(AppTheme theme) {
+        if (theme == AppTheme.current(this) || isFinishing() || isDestroyed()) return;
+        View shell = findViewById(R.id.main_shell);
+        themeReveal.capture(shell);
+        theme.save(this);
+        shell.post(() -> {
+            if (!isFinishing() && !isDestroyed()) recreate();
+        });
+    }
+
+    private void hideKeyboard() {
+        View focused = getCurrentFocus();
+        if (focused != null) {
+            getSystemService(InputMethodManager.class).hideSoftInputFromWindow(focused.getWindowToken(), 0);
+            focused.clearFocus();
+        }
     }
 
     private void handleIncomingIntent(Intent intent) {
         if (intent == null) return;
-        String action = intent.getAction();
-
-        String extractedUrl = null;
-        if (Intent.ACTION_SEND.equals(action)) {
-            String sharedText = intent.getStringExtra(Intent.EXTRA_TEXT);
-            if (sharedText != null) {
-                extractedUrl = extractUrl(sharedText);
+        String url = null;
+        if (Intent.ACTION_SEND.equals(intent.getAction())) {
+            url = LinkInspection.findUrl(intent.getCharSequenceExtra(Intent.EXTRA_TEXT));
+            if (url == null) url = LinkInspection.findUrl(intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT));
+            if (url == null && intent.getClipData() != null && intent.getClipData().getItemCount() > 0) {
+                url = LinkInspection.findUrl(intent.getClipData().getItemAt(0).getText());
             }
-            if (extractedUrl == null && intent.getStringExtra(Intent.EXTRA_SUBJECT) != null) {
-                extractedUrl = extractUrl(intent.getStringExtra(Intent.EXTRA_SUBJECT));
-            }
-            if (extractedUrl == null && intent.getClipData() != null && intent.getClipData().getItemCount() > 0) {
-                CharSequence cs = intent.getClipData().getItemAt(0).getText();
-                if (cs != null) {
-                    extractedUrl = extractUrl(cs.toString());
-                }
-            }
-        } else if (Intent.ACTION_VIEW.equals(action) && intent.getData() != null) {
-            extractedUrl = extractUrl(intent.getDataString());
+        } else if (Intent.ACTION_VIEW.equals(intent.getAction())) {
+            url = LinkInspection.findUrl(intent.getDataString());
         }
-
-        if (extractedUrl != null) {
-            bottomNav.setSelectedItemId(R.id.nav_home);
-            loadFragment(homeFragment);
-            homeFragment.setUrlAndInspect(extractedUrl);
+        if (url != null) {
+            Fragment sheet = getSupportFragmentManager().findFragmentByTag(AddLinkSheet.TAG);
+            if (sheet instanceof AddLinkSheet) ((AddLinkSheet) sheet).dismiss();
+            Fragment settings = getSupportFragmentManager().findFragmentByTag(tag(3));
+            if (settings instanceof SettingsFragment) ((SettingsFragment) settings).dismissPicker();
+            ((HomeFragment) showTab(HOME, true)).setUrlAndInspect(url);
         }
-    }
-
-    private String extractUrl(String text) {
-        Pattern pattern = Pattern.compile("https?://[\\w\\d:#@%/;$()~_?\\+-=\\\\\\.&]+", Pattern.CASE_INSENSITIVE);
-        Matcher matcher = pattern.matcher(text);
-        if (matcher.find()) {
-            return matcher.group(0);
-        }
-        return text.trim().startsWith("http") ? text.trim() : null;
     }
 
     private void checkPermissions() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
-                    != PackageManager.PERMISSION_GRANTED) {
-                ActivityCompat.requestPermissions(
-                        this,
-                        new String[]{Manifest.permission.POST_NOTIFICATIONS},
-                        101
-                );
-            }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, 101);
         }
     }
 }

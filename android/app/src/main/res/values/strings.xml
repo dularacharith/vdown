@@ -1,24 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">VDown</string>
+    <string name="app_name">vdown</string>
     <string name="app_tagline">Universal Media &amp; Video Downloader</string>
 
     <!-- Navigation -->
-    <string name="nav_home">Download</string>
-    <string name="nav_downloads">Active</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_downloads">Downloads</string>
     <string name="nav_library">Library</string>
     <string name="nav_settings">Settings</string>
 
     <!-- Home Screen -->
     <string name="hero_title_line1">Download anything,</string>
     <string name="hero_title_line2">effortlessly</string>
-    <string name="hint_url">Paste link here…</string>
+    <string name="hint_url">Paste a media link</string>
     <string name="btn_paste">Paste</string>
     <string name="btn_clear">Clear</string>
-    <string name="btn_fetch">Inspect Link</string>
+    <string name="btn_fetch">Check link</string>
     <string name="fetching_info">Inspecting link…</string>
-    <string name="error_empty_url">Please enter or paste a valid link.</string>
-    <string name="error_failed_fetch">Failed to extract media information. Check link or connection.</string>
+    <string name="error_empty_url">Enter an HTTP or HTTPS media link.</string>
+    <string name="error_failed_fetch">Couldn’t inspect this link. Check the URL or connection and try again.</string>
     <string name="clipboard_detected">Link detected in clipboard</string>
     <string name="btn_use_link">Inspect</string>
 
@@ -47,8 +47,8 @@
     <string name="btn_start_download">Download Now</string>
 
     <!-- Active Downloads -->
-    <string name="title_active_downloads">Active Downloads</string>
-    <string name="empty_downloads">No active downloads running</string>
+    <string name="title_active_downloads">Downloads</string>
+    <string name="empty_downloads">No active downloads</string>
     <string name="status_downloading">Downloading…</string>
     <string name="status_completed">Completed</string>
     <string name="status_failed">Failed</string>
@@ -75,11 +75,11 @@
     <!-- Settings -->
     <string name="settings_title">Settings</string>
     <string name="settings_subtitle">Default save folder and preferred quality presets</string>
-    <string name="settings_download_dir_title">Download Directory</string>
+    <string name="settings_download_dir_title">Save location</string>
     <string name="settings_download_dir_summary">Downloads/vdown (Visible in Gallery &amp; Files)</string>
-    <string name="settings_default_quality_title">Default Video Quality</string>
-    <string name="settings_default_audio_title">Default Audio Format</string>
-    <string name="settings_theme_title">Theme Mode</string>
+    <string name="settings_default_quality_title">Video quality</string>
+    <string name="settings_default_audio_title">Audio format</string>
+    <string name="settings_theme_title">Theme</string>
     <string name="settings_about_title">About VDown</string>
     <string name="settings_about_desc">VDown Android v2.0.0 — Liquid Glass Studio universal media downloader.</string>
 </resources>

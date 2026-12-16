@@ -1,49 +1,124 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base Application Theme (Liquid Glass Studio Dark Adaptive) -->
-    <style name="Theme.VDown" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/primary</item>
-        <item name="colorPrimaryVariant">@color/primary_dark</item>
-        <item name="colorOnPrimary">@color/white</item>
-        <item name="colorSecondary">@color/secondary</item>
-        <item name="colorOnSecondary">@color/white</item>
-        <item name="android:statusBarColor">@color/bg_dark</item>
+<resources>
+    <style name="Theme.VDown" parent="Theme.Material3.Light.NoActionBar">
+        <item name="vdownCanvas">#F7F0E6</item>
+        <item name="vdownSurface">#FAEEE1</item>
+        <item name="vdownTint">#F3D9C5</item>
+        <item name="vdownInk">#241E1C</item>
+        <item name="vdownMuted">#62544C</item>
+        <item name="vdownOutline">#DECABA</item>
+        <item name="vdownAction">#99462F</item>
+        <item name="vdownOnAction">#FFFFFF</item>
+        <item name="vdownDock">#23201F</item>
+        <item name="vdownDockIcon">#FAF2E8</item>
+        <item name="vdownSelection">#FFB380</item>
+        <item name="colorPrimary">?attr/vdownAction</item>
+        <item name="colorOnPrimary">?attr/vdownOnAction</item>
+        <item name="colorSecondary">?attr/vdownAction</item>
+        <item name="colorOnSecondary">?attr/vdownOnAction</item>
+        <item name="colorSecondaryContainer">?attr/vdownTint</item>
+        <item name="colorOnSecondaryContainer">?attr/vdownInk</item>
+        <item name="colorSurface">?attr/vdownSurface</item>
+        <item name="colorSurfaceVariant">?attr/vdownTint</item>
+        <item name="colorOnSurface">?attr/vdownInk</item>
+        <item name="colorOnSurfaceVariant">?attr/vdownMuted</item>
+        <item name="colorOutline">?attr/vdownOutline</item>
+        <item name="colorError">?attr/vdownAction</item>
+        <item name="android:colorBackground">?attr/vdownCanvas</item>
+        <item name="android:textColorPrimary">?attr/vdownInk</item>
+        <item name="android:textColorSecondary">?attr/vdownMuted</item>
+        <item name="android:windowBackground">?attr/vdownCanvas</item>
+        <item name="android:statusBarColor">?attr/vdownCanvas</item>
+        <item name="android:navigationBarColor">?attr/vdownCanvas</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.VDown.Sheet</item>
+    </style>
+
+    <style name="Theme.VDown.Purple" parent="Theme.VDown">
+        <item name="vdownCanvas">#FFFFFF</item>
+        <item name="vdownSurface">#F4F0FF</item>
+        <item name="vdownTint">#E9DFFF</item>
+        <item name="vdownInk">#25193C</item>
+        <item name="vdownMuted">#605671</item>
+        <item name="vdownOutline">#DDD1F3</item>
+        <item name="vdownAction">#5C36BE</item>
+        <item name="vdownOnAction">#FFFFFF</item>
+        <item name="vdownDock">#29213C</item>
+        <item name="vdownDockIcon">#FAF5FF</item>
+        <item name="vdownSelection">#D8C7FF</item>
+    </style>
+
+    <style name="Theme.VDown.Amoled" parent="Theme.VDown">
+        <item name="vdownCanvas">#000000</item>
+        <item name="vdownSurface">#121212</item>
+        <item name="vdownTint">#292929</item>
+        <item name="vdownInk">#F5F5F5</item>
+        <item name="vdownMuted">#C4C4C4</item>
+        <item name="vdownOutline">#414141</item>
+        <item name="vdownAction">#F0F0F0</item>
+        <item name="vdownOnAction">#101010</item>
+        <item name="vdownDock">#202020</item>
+        <item name="vdownDockIcon">#F5F5F5</item>
+        <item name="vdownSelection">#DFDFDF</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:navigationBarColor">@color/bg_dark</item>
-        <item name="android:windowLightNavigationBar">false</item>
-        <item name="android:windowBackground">@color/bg_dark</item>
-        <item name="colorSurface">@color/surface_dark</item>
-        <item name="colorOnSurface">@color/text_primary_dark</item>
-
-        <!-- Floating Glass Bottom Navigation Theming -->
-        <item name="bottomNavigationStyle">@style/Widget.VDown.BottomNavigationView</item>
     </style>
 
-    <style name="Widget.VDown.BottomNavigationView" parent="Widget.Material3.BottomNavigationView">
-        <item name="itemActiveIndicatorStyle">@style/Widget.VDown.ActiveIndicator</item>
-        <item name="itemIconTint">@color/bottom_nav_icon_color</item>
-        <item name="itemTextColor">@color/bottom_nav_text_color</item>
-        <item name="itemRippleColor">@color/nav_ripple</item>
-        <item name="android:background">@color/transparent</item>
-        <item name="elevation">0dp</item>
+    <style name="ThemeOverlay.VDown.Sheet" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/Widget.VDown.Sheet</item>
+        <item name="enableEdgeToEdge">false</item>
+        <item name="android:navigationBarColor">?attr/vdownSurface</item>
+        <item name="android:windowSoftInputMode">adjustResize</item>
     </style>
 
-    <style name="Widget.VDown.ActiveIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
-        <item name="android:color">@color/nav_active_indicator</item>
-        <item name="android:width">64dp</item>
-        <item name="android:height">34dp</item>
-        <item name="shapeAppearance">@style/ShapeAppearance.VDown.NavIndicator</item>
+    <style name="Widget.VDown.Sheet" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="backgroundTint">?attr/vdownSurface</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.VDown.Sheet</item>
+        <item name="shapeAppearanceOverlay">@null</item>
+        <item name="android:elevation">0dp</item>
     </style>
 
-    <style name="ShapeAppearance.VDown.NavIndicator" parent="ShapeAppearance.Material3.Corner.Full">
-        <item name="cornerSize">17dp</item>
+    <style name="ShapeAppearance.VDown.Sheet" parent="ShapeAppearance.Material3.Corner.None">
+        <item name="cornerSizeTopLeft">28dp</item>
+        <item name="cornerSizeTopRight">28dp</item>
     </style>
 
-    <!-- Player Activity Fullscreen Theme -->
-    <style name="Theme.VDown.Player" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="android:statusBarColor">@color/black</item>
-        <item name="android:navigationBarColor">@color/black</item>
-        <item name="android:windowBackground">@color/black</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
+<style name="TextAppearance.VDown.Heading" parent="TextAppearance.Material3.DisplaySmall">
+        <item name="android:textColor">?attr/vdownInk</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:letterSpacing">-0.035</item>
+        <item name="lineHeight">46sp</item>
+        <item name="android:textSize">44sp</item>
+    </style>
+
+    <style name="Widget.VDown.Action" parent="Widget.Material3.Button">
+        <item name="backgroundTint">?attr/vdownAction</item>
+        <item name="android:textColor">?attr/vdownOnAction</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">18sp</item>
+        <item name="android:minHeight">54dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="cornerRadius">16dp</item>
+    </style>
+
+    <style name="Widget.VDown.Tonal" parent="Widget.VDown.Action">
+        <item name="backgroundTint">?attr/vdownTint</item>
+        <item name="android:textColor">?attr/vdownInk</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:textSize">16sp</item>
+        <item name="cornerRadius">12dp</item>
+    </style>
+
+    <style name="Widget.VDown.Chip" parent="Widget.Material3.Chip.Filter">
+        <item name="chipBackgroundColor">@color/redesign_choice_bg</item>
+        <item name="android:textColor">@color/redesign_choice_text</item>
+        <item name="chipStrokeWidth">0dp</item>
+        <item name="checkedIconVisible">false</item>
+        <item name="chipMinHeight">38dp</item>
+    </style>
+
+    <style name="ShapeAppearance.VDown.Thumbnail" parent="ShapeAppearance.Material3.Corner.None">
+        <item name="cornerSize">12dp</item>
     </style>
 </resources>

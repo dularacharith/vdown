@@ -40,16 +40,17 @@ public class DirectMediaResolver {
         String contentType = "";
 
         try (Response response = client.newCall(request).execute()) {
-            if (response.isSuccessful()) {
-                String clHeader = response.header("Content-Length");
-                if (clHeader != null) {
-                    try {
-                        contentLength = Long.parseLong(clHeader);
-                    } catch (NumberFormatException ignored) {}
-                }
-                contentType = response.header("Content-Type", "");
+            if (!response.isSuccessful()) {
+                throw new IOException("Media probe returned HTTP " + response.code());
             }
-        } catch (Exception e) {
+            String clHeader = response.header("Content-Length");
+            if (clHeader != null) {
+                try {
+                    contentLength = Long.parseLong(clHeader);
+                } catch (NumberFormatException ignored) {}
+            }
+            contentType = response.header("Content-Type", "");
+        } catch (IOException e) {
             // Some servers reject HEAD requests; try GET with Range
             Request getRange = new Request.Builder()
                     .url(url)
@@ -57,6 +58,9 @@ public class DirectMediaResolver {
                     .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36")
                     .build();
             try (Response response = client.newCall(getRange).execute()) {
+                if (!response.isSuccessful()) {
+                    throw new IOException("Media request returned HTTP " + response.code(), e);
+                }
                 contentType = response.header("Content-Type", "");
             }
         }

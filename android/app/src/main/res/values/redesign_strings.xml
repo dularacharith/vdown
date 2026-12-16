@@ -1,0 +1,35 @@
+<resources>
+    <string name="theme_terracotta">Terracotta</string>
+    <string name="theme_purple">Purple &amp; White</string>
+    <string name="theme_amoled">AMOLED Black</string>
+    <string name="add_link">Add link</string>
+    <string name="clipboard_empty">The clipboard has no text to paste.</string>
+    <string name="home_title">Download\nmedia</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_defaults">Download defaults</string>
+    <string name="settings_about">About</string>
+    <string name="settings_version">Version %1$s</string>
+    <string name="library_all">All</string>
+    <string name="library_videos">Videos</string>
+    <string name="library_no_match">No files match this filter</string>
+    <string name="media_actions">Media actions</string>
+    <string name="play_media">Play %1$s</string>
+    <string name="delete_failed">Couldn’t delete this file.</string>
+    <string name="status_queued">Queued</string>
+    <string-array name="video_defaults">
+        <item>Best available (4K)</item>
+        <item>1080p Full HD</item>
+        <item>720p HD</item>
+        <item>480p SD</item>
+    </string-array>
+    <string-array name="audio_defaults">
+        <item>MP3 · 320 kbps</item>
+        <item>MP3 · 256 kbps</item>
+        <item>MP3 · 192 kbps</item>
+        <item>FLAC · Lossless</item>
+        <item>M4A / AAC</item>
+    </string-array>
+    <item type="id" name="settings_scroll" />
+    <item type="id" name="add_link_input" />
+    <item type="id" name="row_theme" />
+</resources>

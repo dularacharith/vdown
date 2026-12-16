@@ -1,17 +1,20 @@
 package com.vdown.app.ui.adapters;
 
+import android.graphics.drawable.Drawable;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
-import android.widget.TextView;
 import androidx.annotation.NonNull;
+import androidx.appcompat.content.res.AppCompatResources;
 import androidx.recyclerview.widget.RecyclerView;
 import com.bumptech.glide.Glide;
-import com.google.android.material.progressindicator.LinearProgressIndicator;
+import com.bumptech.glide.RequestManager;
 import com.vdown.app.R;
 import com.vdown.app.data.DownloadItem;
+import com.vdown.app.databinding.ItemDownloadBinding;
 import com.vdown.app.service.DownloadManager;
+import com.vdown.app.ui.RedesignUi;
 import com.vdown.app.utils.FormatUtils;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,72 +22,80 @@ import java.util.List;
 public class DownloadAdapter extends RecyclerView.Adapter<DownloadAdapter.ViewHolder> {
     private final List<DownloadItem> items = new ArrayList<>();
 
+    public DownloadAdapter() {
+        setStateRestorationPolicy(StateRestorationPolicy.PREVENT_WHEN_EMPTY);
+    }
+
     public void updateList(List<DownloadItem> newItems) {
-        this.items.clear();
-        if (newItems != null) {
-            this.items.addAll(newItems);
-        }
+        items.clear();
+        items.addAll(newItems);
         notifyDataSetChanged();
     }
 
-    @NonNull
-    @Override
+    @NonNull @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        View view = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_download, parent, false);
-        return new ViewHolder(view);
+        return new ViewHolder(ItemDownloadBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false),
+                Glide.with(parent));
     }
 
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         DownloadItem item = items.get(position);
-        holder.tvTitle.setText(item.getTitle());
+        ItemDownloadBinding binding = holder.binding;
+        binding.tvDownloadTitle.setText(item.getTitle());
+        boolean queued = item.getStatus() == DownloadItem.Status.PENDING;
+        if (queued) binding.tvDownloadStatus.setText(R.string.status_queued);
+        else binding.tvDownloadStatus.setText(item.getProgressPercent() + "% · "
+                + FormatUtils.formatSpeed(item.getSpeedBytesPerSec()) + " · "
+                + FormatUtils.formatEta(item.getEtaSeconds()));
 
-        String speedStr = FormatUtils.formatSpeed(item.getSpeedBytesPerSec());
-        String etaStr = FormatUtils.formatEta(item.getEtaSeconds());
-        holder.tvStatus.setText(item.getProgressPercent() + "% · " + speedStr + " · " + etaStr);
+        binding.progressDownload.setVisibility(queued ? View.GONE : View.VISIBLE);
+        binding.progressDownload.setProgress(item.getProgressPercent());
+        binding.tvDownloadSize.setVisibility(queued ? View.GONE : View.VISIBLE);
+        String total = item.getTotalBytes() > 0 ? FormatUtils.formatBytes(item.getTotalBytes()) : "—";
+        binding.tvDownloadSize.setText(FormatUtils.formatBytes(item.getDownloadedBytes()) + " / " + total);
 
-        holder.progress.setProgress(item.getProgressPercent());
-
-        String downloadedStr = FormatUtils.formatBytes(item.getDownloadedBytes());
-        String totalStr = item.getTotalBytes() > 0 ? FormatUtils.formatBytes(item.getTotalBytes()) : "unknown";
-        holder.tvSize.setText(downloadedStr + " / " + totalStr);
-        holder.tvPercent.setText(item.getProgressPercent() + "%");
-
-        if (item.getThumbnailUrl() != null && !item.getThumbnailUrl().isEmpty()) {
-            Glide.with(holder.itemView.getContext())
-                    .load(item.getThumbnailUrl())
-                    .placeholder(item.isAudioOnly() ? R.drawable.ic_audio : R.drawable.ic_video)
-                    .centerCrop()
-                    .into(holder.ivIcon);
-        } else {
-            holder.ivIcon.setImageResource(item.isAudioOnly() ? R.drawable.ic_audio : R.drawable.ic_video);
+        if (!item.getId().equals(holder.boundId)) {
+            holder.boundId = item.getId();
+            ImageView thumbnail = binding.ivDownloadIcon;
+            Drawable placeholder = AppCompatResources.getDrawable(thumbnail.getContext(),
+                    item.isAudioOnly() ? R.drawable.ic_audio : R.drawable.ic_video).mutate();
+            placeholder.setTint(RedesignUi.color(thumbnail, R.attr.vdownMuted));
+            holder.images.clear(thumbnail);
+            thumbnail.setScaleType(ImageView.ScaleType.CENTER);
+            thumbnail.setImageDrawable(placeholder);
+            if (item.getThumbnailUrl() != null && !item.getThumbnailUrl().isEmpty()) {
+                holder.images.load(item.getThumbnailUrl())
+                        .centerCrop().placeholder(placeholder).error(placeholder).into(thumbnail);
+            }
+            binding.btnCancelDownload.setOnClickListener(view ->
+                    DownloadManager.getInstance(view.getContext()).cancelDownload(item.getId()));
         }
-
-        holder.btnCancel.setOnClickListener(v -> {
-            DownloadManager.getInstance(v.getContext()).cancelDownload(item.getId());
-        });
     }
 
     @Override
-    public int getItemCount() {
+    public void onViewRecycled(@NonNull ViewHolder holder) {
+        holder.boundId = null;
+        holder.images.clear(holder.binding.ivDownloadIcon);
+        super.onViewRecycled(holder);
+    }
+
+    @Override public int getItemCount() {
         return items.size();
     }
 
     static class ViewHolder extends RecyclerView.ViewHolder {
-        ImageView ivIcon;
-        TextView tvTitle, tvStatus, tvSize, tvPercent;
-        LinearProgressIndicator progress;
-        View btnCancel;
+        final ItemDownloadBinding binding;
+        final RequestManager images;
+        String boundId;
 
-        public ViewHolder(@NonNull View itemView) {
-            super(itemView);
-            ivIcon = itemView.findViewById(R.id.iv_download_icon);
-            tvTitle = itemView.findViewById(R.id.tv_download_title);
-            tvStatus = itemView.findViewById(R.id.tv_download_status);
-            tvSize = itemView.findViewById(R.id.tv_download_size);
-            tvPercent = itemView.findViewById(R.id.tv_download_percent);
-            progress = itemView.findViewById(R.id.progress_download);
-            btnCancel = itemView.findViewById(R.id.btn_cancel_download);
+        ViewHolder(ItemDownloadBinding binding, RequestManager images) {
+            super(binding.getRoot());
+            this.binding = binding;
+            this.images = images;
+            View cancel = binding.btnCancelDownload;
+            cancel.setBackground(RedesignUi.ripple(cancel, RedesignUi.color(cancel, R.attr.vdownTint),
+                    RedesignUi.color(cancel, R.attr.vdownInk), 12));
         }
     }
 }

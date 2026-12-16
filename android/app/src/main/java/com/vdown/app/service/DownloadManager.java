@@ -2,25 +2,28 @@ package com.vdown.app.service;
 
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import androidx.core.content.ContextCompat;
-import com.google.gson.Gson;
-import com.google.gson.reflect.TypeToken;
 import com.vdown.app.data.DownloadItem;
-import com.vdown.app.utils.FileUtils;
-import java.io.File;
-import java.io.FileOutputStream;
+import com.vdown.app.data.MediaEntry;
+import com.vdown.app.utils.DownloadStorage;
+import com.vdown.app.utils.MediaLibrary;
+import java.io.IOException;
 import java.io.InputStream;
-import java.lang.reflect.Type;
+import java.io.InterruptedIOException;
+import java.io.OutputStream;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import okhttp3.Call;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
@@ -31,12 +34,12 @@ public class DownloadManager {
     private final Context context;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService executor = Executors.newFixedThreadPool(3);
-    private final OkHttpClient httpClient;
-    private final Gson gson = new Gson();
-
-    private final List<DownloadItem> activeDownloads = Collections.synchronizedList(new ArrayList<>());
-    private final ConcurrentHashMap<String, Future<?>> downloadTasks = new ConcurrentHashMap<>();
-    private final List<DownloadListener> listeners = Collections.synchronizedList(new ArrayList<>());
+    private final OkHttpClient httpClient = new OkHttpClient.Builder()
+            .connectTimeout(30, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS)
+            .followRedirects(true).build();
+    private final List<DownloadItem> activeDownloads = new CopyOnWriteArrayList<>();
+    private final ConcurrentHashMap<String, Work> downloadTasks = new ConcurrentHashMap<>();
+    private final CopyOnWriteArrayList<DownloadListener> listeners = new CopyOnWriteArrayList<>();
 
     public interface DownloadListener {
         void onDownloadProgress(DownloadItem item);
@@ -47,32 +50,19 @@ public class DownloadManager {
 
     private DownloadManager(Context context) {
         this.context = context.getApplicationContext();
-        this.httpClient = new OkHttpClient.Builder()
-                .connectTimeout(30, TimeUnit.SECONDS)
-                .readTimeout(60, TimeUnit.SECONDS)
-                .followRedirects(true)
-                .build();
     }
 
     public static DownloadManager getInstance(Context context) {
         if (instance == null) {
             synchronized (DownloadManager.class) {
-                if (instance == null) {
-                    instance = new DownloadManager(context);
-                }
+                if (instance == null) instance = new DownloadManager(context);
             }
         }
         return instance;
     }
 
-    public void init() {
-        // Initialization if needed
-    }
-
     public void addListener(DownloadListener listener) {
-        if (!listeners.contains(listener)) {
-            listeners.add(listener);
-        }
+        listeners.addIfAbsent(listener);
     }
 
     public void removeListener(DownloadListener listener) {
@@ -84,139 +74,129 @@ public class DownloadManager {
     }
 
     public void startDownload(DownloadItem item) {
+        Request request;
+        try {
+            request = new Request.Builder().url(item.getDownloadUrl())
+                    .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36").build();
+        } catch (IllegalArgumentException e) {
+            fail(item, e);
+            return;
+        }
+        Work work = new Work(item, httpClient.newCall(request), DownloadStorage.selectedFolder(context));
+        if (downloadTasks.putIfAbsent(item.getId(), work) != null) return;
         activeDownloads.add(0, item);
         notifyListChanged();
 
-        // Start Foreground Service
-        Intent serviceIntent = new Intent(context, DownloadService.class);
-        ContextCompat.startForegroundService(context, serviceIntent);
-
-        Future<?> future = executor.submit(() -> runDownloadTask(item));
-        downloadTasks.put(item.getId(), future);
+        try {
+            ContextCompat.startForegroundService(context, new Intent(context, DownloadService.class));
+            executor.execute(work.task);
+        } catch (RuntimeException e) {
+            downloadTasks.remove(item.getId(), work);
+            fail(item, e);
+        }
     }
 
     public void cancelDownload(String itemId) {
-        Future<?> future = downloadTasks.remove(itemId);
-        if (future != null) {
-            future.cancel(true);
-        }
-
-        DownloadItem found = null;
-        for (DownloadItem item : activeDownloads) {
-            if (item.getId().equals(itemId)) {
-                found = item;
-                break;
-            }
-        }
-        if (found != null) {
-            found.setStatus(DownloadItem.Status.CANCELED);
-            activeDownloads.remove(found);
-            notifyListChanged();
-        }
+        Work work = downloadTasks.get(itemId);
+        if (work == null || !work.terminal.compareAndSet(false, true)) return;
+        work.call.cancel();
+        work.task.cancel(true);
+        work.item.setStatus(DownloadItem.Status.CANCELED);
+        downloadTasks.remove(itemId, work);
+        activeDownloads.remove(work.item);
+        notifyListChanged();
     }
 
-    private void runDownloadTask(DownloadItem item) {
+    private void runDownload(Work work) {
+        DownloadItem item = work.item;
+        if (work.call.isCanceled()) return;
         item.setStatus(DownloadItem.Status.DOWNLOADING);
         notifyProgress(item);
 
-        File outputFile = FileUtils.createUniqueFile(item.getTitle(), item.getExtension());
-        item.setDestinationPath(outputFile.getAbsolutePath());
-
-        Request request = new Request.Builder()
-                .url(item.getDownloadUrl())
-                .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36")
-                .build();
-
-        long startTime = System.currentTimeMillis();
-        long lastSpeedCalcTime = startTime;
-        long bytesSinceLastCalc = 0;
-
-        try (Response response = httpClient.newCall(request).execute()) {
-            if (!response.isSuccessful()) {
-                throw new Exception("Server returned HTTP " + response.code());
-            }
-
+        boolean publishing = false;
+        try (Response response = work.call.execute()) {
+            if (!response.isSuccessful()) throw new IOException("Server returned HTTP " + response.code());
             ResponseBody body = response.body();
-            if (body == null) {
-                throw new Exception("Empty response body from server");
-            }
+            if (body == null) throw new IOException("Empty response body from server");
+            item.setTotalBytes(Math.max(0, body.contentLength()));
 
-            long totalBytes = body.contentLength();
-            if (totalBytes > 0) {
-                item.setTotalBytes(totalBytes);
-            }
-
-            try (InputStream in = body.byteStream();
-                 FileOutputStream out = new FileOutputStream(outputFile)) {
-
-                byte[] buffer = new byte[32 * 1024]; // 32KB buffer for high throughput
-                long totalDownloaded = 0;
-                int read;
-
-                while ((read = in.read(buffer)) != -1) {
-                    if (Thread.currentThread().isInterrupted()) {
-                        outputFile.delete();
-                        return;
-                    }
-
-                    out.write(buffer, 0, read);
-                    totalDownloaded += read;
-                    bytesSinceLastCalc += read;
-
-                    long now = System.currentTimeMillis();
-                    long elapsedCalc = now - lastSpeedCalcTime;
-
-                    if (elapsedCalc >= 500) { // update speed and UI every 500ms
-                        double speed = (bytesSinceLastCalc * 1000.0) / elapsedCalc;
-                        item.setSpeedBytesPerSec(speed);
-
-                        if (totalBytes > 0 && speed > 0) {
-                            long remainingBytes = Math.max(0, totalBytes - totalDownloaded);
-                            item.setEtaSeconds((long) (remainingBytes / speed));
-                            int percent = (int) ((totalDownloaded * 100) / totalBytes);
-                            item.setProgressPercent(percent);
-                        }
-
-                        item.setDownloadedBytes(totalDownloaded);
-                        notifyProgress(item);
-
-                        lastSpeedCalcTime = now;
-                        bytesSinceLastCalc = 0;
-                    }
+            try (DownloadStorage.Destination destination = DownloadStorage.create(context, work.folder,
+                    item.getTitle(), item.getExtension(), item.isAudioOnly())) {
+                long bytes;
+                try (InputStream input = body.byteStream(); OutputStream output = destination.open()) {
+                    bytes = copy(work, input, output);
                 }
-
-                out.flush();
-            }
-
-            // Audio volume normalization / boost for TikTok and social media videos
-            String ext = item.getExtension().toLowerCase();
-            if ((ext.equals("mp4") || ext.equals("mkv")) && item.getSourceUrl() != null && item.getSourceUrl().toLowerCase().contains("tiktok")) {
-                try {
-                    com.vdown.app.utils.AudioGainBooster.boostAudioInVideo(outputFile, 2.2f);
-                } catch (Throwable ignored) {}
-            }
-
-            // Completed!
-            item.setStatus(DownloadItem.Status.COMPLETED);
-            item.setProgressPercent(100);
-            item.setDownloadedBytes(outputFile.length());
-            FileUtils.scanMediaFile(context, outputFile);
-
-            activeDownloads.remove(item);
-            downloadTasks.remove(item.getId());
-
-            notifyCompleted(item);
-            notifyListChanged();
-
-        } catch (Exception e) {
-            if (!Thread.currentThread().isInterrupted()) {
-                item.setStatus(DownloadItem.Status.FAILED);
-                item.setErrorMessage(e.getMessage());
+                if (bytes == 0 || (item.getTotalBytes() > 0 && bytes != item.getTotalBytes())) {
+                    throw new IOException("The transfer ended before the file was complete");
+                }
+                if (!work.terminal.compareAndSet(false, true)) return;
+                publishing = true;
+                MediaEntry entry = destination.finish(bytes);
+                MediaLibrary.record(context, entry);
+                item.setDestinationPath(entry.location());
+                item.setStatus(DownloadItem.Status.COMPLETED);
+                item.setProgressPercent(100);
+                item.setDownloadedBytes(bytes);
                 activeDownloads.remove(item);
-                downloadTasks.remove(item.getId());
-                notifyFailed(item, e.getMessage());
+                notifyCompleted(item);
                 notifyListChanged();
             }
+        } catch (Exception e) {
+            if (publishing || work.terminal.compareAndSet(false, true)) fail(item, e);
+        } finally {
+            downloadTasks.remove(item.getId(), work);
+        }
+    }
+
+    private long copy(Work work, InputStream input, OutputStream output) throws IOException {
+        DownloadItem item = work.item;
+        long total = item.getTotalBytes();
+        byte[] buffer = new byte[32 * 1024];
+        long bytes = 0;
+        long previousBytes = 0;
+        long previousTime = android.os.SystemClock.elapsedRealtime();
+        int read;
+        while ((read = input.read(buffer)) != -1) {
+            if (work.call.isCanceled()) throw new InterruptedIOException("Canceled");
+            output.write(buffer, 0, read);
+            bytes += read;
+            long now = android.os.SystemClock.elapsedRealtime();
+            if (now - previousTime >= 500) {
+                double speed = (bytes - previousBytes) * 1000.0 / (now - previousTime);
+                item.setDownloadedBytes(bytes);
+                item.setSpeedBytesPerSec(speed);
+                if (total > 0) {
+                    item.setProgressPercent((int) Math.min(100, bytes * 100.0 / total));
+                    if (speed > 0) item.setEtaSeconds((long) (Math.max(0, total - bytes) / speed));
+                }
+                notifyProgress(item);
+                previousTime = now;
+                previousBytes = bytes;
+            }
+        }
+        return bytes;
+    }
+
+    private void fail(DownloadItem item, Exception error) {
+        item.setStatus(DownloadItem.Status.FAILED);
+        item.setErrorMessage(error.getLocalizedMessage());
+        activeDownloads.remove(item);
+        notifyFailed(item, item.getErrorMessage());
+        notifyListChanged();
+    }
+
+    private final class Work {
+        final DownloadItem item;
+        final Call call;
+        final Uri folder;
+        final AtomicBoolean terminal = new AtomicBoolean();
+        final FutureTask<Void> task;
+
+        Work(DownloadItem item, Call call, Uri folder) {
+            this.item = item;
+            this.call = call;
+            this.folder = folder;
+            task = new FutureTask<>(() -> runDownload(this), null);
         }
     }
 

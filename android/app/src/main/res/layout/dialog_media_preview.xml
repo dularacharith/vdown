@@ -1,0 +1,53 @@
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="wrap_content">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:paddingHorizontal="16dp" android:paddingTop="8dp"
+        android:paddingBottom="16dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center_vertical">
+            <TextView android:id="@+id/preview_name" android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:textColor="?attr/vdownInk" android:textSize="20sp"
+                android:textStyle="bold" android:maxLines="2" android:ellipsize="end" />
+            <androidx.appcompat.widget.AppCompatImageButton android:id="@+id/preview_close"
+                android:layout_width="48dp" android:layout_height="48dp" android:src="@drawable/ic_clear"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/preview_close" android:tooltipText="@string/preview_close"
+                app:tint="?attr/vdownInk" />
+        </LinearLayout>
+        <androidx.constraintlayout.widget.ConstraintLayout android:id="@+id/preview_frame"
+            android:layout_width="match_parent" android:layout_height="wrap_content">
+            <FrameLayout android:id="@+id/preview_display" android:layout_width="0dp" android:layout_height="0dp"
+                android:background="@drawable/bg_preview_frame" android:clipToOutline="true"
+                app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintTop_toTopOf="parent" app:layout_constraintDimensionRatio="H,16:9">
+                <SurfaceView android:id="@+id/preview_surface" android:layout_width="match_parent"
+                    android:layout_height="match_parent" android:layout_gravity="center"
+                    android:importantForAccessibility="no" />
+                <ImageView android:id="@+id/preview_cover" android:layout_width="match_parent"
+                    android:layout_height="match_parent" android:importantForAccessibility="no"
+                    android:background="?attr/vdownTint" android:scaleType="center"
+                    android:src="@drawable/ic_video" app:tint="?attr/vdownAction" />
+            </FrameLayout>
+        </androidx.constraintlayout.widget.ConstraintLayout>
+        <TextView android:id="@+id/preview_status" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:text="@string/preview_loading" android:textColor="?attr/vdownMuted"
+            android:accessibilityLiveRegion="polite" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center_vertical">
+            <androidx.appcompat.widget.AppCompatImageButton android:id="@+id/preview_play"
+                android:layout_width="48dp" android:layout_height="48dp" android:src="@drawable/ic_play"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/btn_play" app:tint="?attr/vdownAction" />
+            <SeekBar android:id="@+id/preview_progress" android:layout_width="0dp" android:layout_height="48dp"
+                android:layout_weight="1" android:contentDescription="@string/preview_seek"
+                android:progressTint="?attr/vdownAction" android:thumbTint="?attr/vdownAction" />
+            <TextView android:id="@+id/preview_time" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginStart="4dp" android:textColor="?attr/vdownMuted" android:fontFeatureSettings="tnum" />
+        </LinearLayout>
+        <com.google.android.material.button.MaterialButton android:id="@+id/preview_open" style="@style/Widget.VDown.Action"
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp"
+            android:text="@string/open_full_player" android:textSize="16sp"
+            app:icon="@drawable/ic_open_player" app:iconGravity="textStart" />
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

@@ -1,0 +1,13 @@
+<resources>
+    <attr name="vdownCanvas" format="color" />
+    <attr name="vdownSurface" format="color" />
+    <attr name="vdownTint" format="color" />
+    <attr name="vdownInk" format="color" />
+    <attr name="vdownMuted" format="color" />
+    <attr name="vdownOutline" format="color" />
+    <attr name="vdownAction" format="color" />
+    <attr name="vdownOnAction" format="color" />
+    <attr name="vdownDock" format="color" />
+    <attr name="vdownDockIcon" format="color" />
+    <attr name="vdownSelection" format="color" />
+</resources>
